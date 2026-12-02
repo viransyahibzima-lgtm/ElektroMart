@@ -11,7 +11,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#ee4d2d"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "id.elektromart.app"
@@ -27,6 +29,12 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "scheme": "elektromart"
+    "scheme": "elektromart",
+    "extra": {
+      "eas": {
+        "projectId": "1c4bb46d-e68a-4fe4-b7a8-1ecd4c1ec68a"
+      }
+    },
+    "owner": "viransyahibzima"
   }
 }
