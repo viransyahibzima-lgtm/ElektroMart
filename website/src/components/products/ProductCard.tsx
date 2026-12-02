@@ -98,35 +98,35 @@ export default function ProductCard({ product }: { product: Product }) {
             <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">Jakarta</span>
           </div>
 
-          {/* Beli + Keranjang — desktop hover only */}
-          <div className="mt-2 gap-1.5 hidden group-hover:flex">
-            <button
-              onClick={handleBuyNow}
-              disabled={product.stock === 0}
-              className="flex-1 bg-orange-50 hover:bg-brand hover:text-white text-brand border border-brand text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center"
-            >
-              {product.stock === 0 ? 'Habis' : 'Beli'}
-            </button>
+          {/* Beli + Keranjang */}
+          {/* Desktop: 2 tombol muncul saat hover | Mobile: 1 tombol keranjang (ikon saja) selalu tampil */}
+          <div className="mt-2">
+            {/* Mobile only — selalu tampil, hanya ikon keranjang */}
             <button
               onClick={handleAddToCart}
               disabled={product.stock === 0}
-              className="flex-1 bg-brand hover:bg-brand-dark text-white border border-brand text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center gap-1"
+              className="sm:hidden w-full bg-brand text-white text-xs font-semibold py-1.5 rounded-sm flex items-center justify-center disabled:opacity-50"
             >
-              <ShoppingCart className="w-3 h-3" />
-              Keranjang
+              <ShoppingCart className="w-3.5 h-3.5" />
             </button>
-          </div>
 
-          {/* Mobile: hanya tombol keranjang kecil */}
-          <div className="mt-2 flex sm:hidden">
-            <button
-              onClick={handleAddToCart}
-              disabled={product.stock === 0}
-              className="w-full bg-brand text-white text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
-            >
-              <ShoppingCart className="w-3 h-3" />
-              {product.stock === 0 ? 'Habis' : '+ Keranjang'}
-            </button>
+            {/* Desktop only — muncul saat hover */}
+            <div className="hidden sm:flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                onClick={handleBuyNow}
+                disabled={product.stock === 0}
+                className="flex-1 bg-orange-50 hover:bg-brand hover:text-white text-brand border border-brand text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center"
+              >
+                {product.stock === 0 ? 'Habis' : 'Beli'}
+              </button>
+              <button
+                onClick={handleAddToCart}
+                disabled={product.stock === 0}
+                className="flex-1 bg-brand hover:bg-brand-dark text-white border border-brand text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center"
+              >
+                <ShoppingCart className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
