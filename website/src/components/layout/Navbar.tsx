@@ -120,7 +120,7 @@ export default function Navbar() {
           </div>
 
           {/* Main navbar row */}
-          <div className="flex items-center gap-4 py-3">
+          <div className="flex items-center gap-3 py-2.5">
             {/* Hamburger - mobile only */}
             <button
               className="md:hidden text-white flex-shrink-0"
@@ -132,14 +132,14 @@ export default function Navbar() {
 
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-              <div className="relative w-12 h-12">
+              <div className="relative w-9 h-9 md:w-12 md:h-12">
                 <Image src="/logo.png" alt="Logo ElektroMart" fill className="object-contain" priority />
               </div>
-              <span className="font-bold text-xl text-white hidden sm:block">ElektroMart</span>
+              <span className="font-bold text-base md:text-xl text-white hidden sm:block">ElektroMart</span>
             </Link>
 
-            {/* Search */}
-            <form onSubmit={handleSearch} className="flex-1 flex max-w-2xl">
+            {/* Search — hidden on mobile, shown on md+ */}
+            <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl">
               <input
                 type="text"
                 value={searchQuery}
@@ -147,16 +147,13 @@ export default function Navbar() {
                 placeholder="Cari produk, brand, dan kategori..."
                 className="flex-1 px-4 py-2 text-gray-700 text-sm focus:outline-none rounded-l-full bg-white/95 placeholder:text-gray-400"
               />
-              <button
-                type="submit"
-                className="bg-brand-light hover:bg-brand-dark px-4 py-2 rounded-r-full transition-colors"
-              >
+              <button type="submit" className="bg-brand-light hover:bg-brand-dark px-4 py-2 rounded-r-full transition-colors">
                 <Search className="w-4 h-4 text-white" />
               </button>
             </form>
 
             {/* Cart */}
-            <Link href="/cart" className="relative flex flex-col items-center text-white hover:text-white/80 transition-colors">
+            <Link href="/cart" className="relative flex flex-col items-center text-white hover:text-white/80 transition-colors ml-auto md:ml-0">
               <ShoppingCart className="w-6 h-6" />
               {cartCount > 0 && (
                 <span className="absolute -top-2 -right-2 bg-yellow-400 text-gray-900 text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
@@ -209,6 +206,20 @@ export default function Navbar() {
               )}
             </div>
           </div>
+
+          {/* Search bar — mobile only, baris kedua */}
+          <form onSubmit={handleSearch} className="md:hidden flex pb-2.5">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Cari produk, brand..."
+              className="flex-1 px-3 py-2 text-gray-700 text-sm focus:outline-none rounded-l-full bg-white/95 placeholder:text-gray-400"
+            />
+            <button type="submit" className="bg-brand-light hover:bg-brand-dark px-3 py-2 rounded-r-full transition-colors">
+              <Search className="w-4 h-4 text-white" />
+            </button>
+          </form>
 
           {/* Category nav */}
           <div className="hidden md:flex items-center gap-6 pb-2 text-xs text-white/90">
