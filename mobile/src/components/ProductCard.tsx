@@ -108,7 +108,6 @@ export default function ProductCard({ product, onPress }: Props) {
             disabled={product.stock === 0}
           >
             <Ionicons name="cart-outline" size={13} color={product.stock === 0 ? '#9ca3af' : '#fff'} />
-            <Text style={[styles.addBtnText, product.stock === 0 && styles.btnTextDisabled]}>Keranjang</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -168,11 +167,9 @@ const styles = StyleSheet.create({
   },
   buyBtnText: { color: '#ee4d2d', fontSize: 11, fontWeight: '600' },
   addBtn: {
-    flex: 1,
-    flexDirection: 'row',
+    width: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
     borderWidth: 1,
     borderColor: '#ee4d2d',
     backgroundColor: '#ee4d2d',
