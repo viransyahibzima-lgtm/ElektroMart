@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import ProductCard from '@/components/products/ProductCard'
 import ProductFilters from '@/components/products/ProductFilters'
+import MobileFilterDrawer from '@/components/products/MobileFilterDrawer'
 import type { Product, Category } from '@/types/database'
 import { SlidersHorizontal, ChevronRight } from 'lucide-react'
 
@@ -61,6 +62,12 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="flex-1 min-w-0">
           {/* Sort bar */}
           <div className="bg-orange-50 border border-orange-100 rounded-sm px-4 py-2.5 mb-3 flex items-center gap-4 flex-wrap">
+            <MobileFilterDrawer
+              categories={(categories as Category[]) ?? []}
+              currentCategory={searchParams.category}
+              currentSort={searchParams.sort}
+              currentQuery={searchParams.q}
+            />
             <span className="text-sm text-gray-600 font-medium">Urutkan:</span>
             {[
               { label: 'Terbaru', value: '' },

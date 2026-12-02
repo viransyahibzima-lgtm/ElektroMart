@@ -201,7 +201,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
       {related && related.length > 0 && (
         <div className="bg-white rounded-sm border border-gray-100 p-4">
           <h2 className="text-base font-bold text-gray-800 mb-4">Produk Serupa</h2>
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
             {(related as Product[]).map(rp => (
               <Link key={rp.id} href={`/products/${rp.slug}`} className="group">
                 <div className="relative aspect-square rounded border border-gray-100 overflow-hidden bg-gray-50 mb-1">

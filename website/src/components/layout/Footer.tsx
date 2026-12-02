@@ -81,14 +81,14 @@ export default function Footer() {
 
       {/* Payment & cert logos */}
       <div className="border-t border-gray-100 py-4">
-        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-400 font-medium">PEMBAYARAN:</span>
             {['VISA', 'MASTER', 'BCA', 'BNI', 'MANDIRI', 'GoPay', 'OVO'].map(p => (
               <span key={p} className="border border-gray-200 text-xs px-2 py-0.5 rounded text-gray-500">{p}</span>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-400 font-medium">KURIR:</span>
             {['JNE', 'J&T', 'SiCepat', 'GoSend'].map(k => (
               <span key={k} className="border border-gray-200 text-xs px-2 py-0.5 rounded text-gray-500">{k}</span>

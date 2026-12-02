@@ -41,7 +41,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4">
+    <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4 pb-36 lg:pb-4">
       <h1 className="text-lg font-bold text-gray-800 mb-4">Keranjang Belanja</h1>
 
       <div className="grid lg:grid-cols-3 gap-4">
@@ -137,7 +137,7 @@ export default function CartPage() {
 
         {/* Summary — Shopee sticky style */}
         <div className="lg:col-span-1">
-          <div className="bg-white rounded-sm border border-gray-100 p-4 sticky top-24">
+          <div className="bg-white rounded-sm border border-gray-100 p-4 lg:sticky lg:top-24">
             <h2 className="text-base font-bold text-gray-800 mb-4 pb-3 border-b border-gray-100">
               Ringkasan Belanja
             </h2>
@@ -180,6 +180,20 @@ export default function CartPage() {
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* Mobile sticky checkout bar */}
+      <div className="lg:hidden fixed bottom-14 left-0 right-0 bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-between gap-4 z-30">
+        <div>
+          <p className="text-xs text-gray-400">Total Pembayaran</p>
+          <p className="text-brand font-bold text-base">{formatRupiah(selectedTotal + shipping)}</p>
+        </div>
+        <Link
+          href="/checkout"
+          className="btn-primary flex items-center gap-2 text-sm px-6 py-2.5 whitespace-nowrap"
+        >
+          Beli ({selectedItems.reduce((s, i) => s + i.quantity, 0)})
+        </Link>
       </div>
     </div>
   )

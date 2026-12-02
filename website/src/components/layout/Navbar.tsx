@@ -121,6 +121,15 @@ export default function Navbar() {
 
           {/* Main navbar row */}
           <div className="flex items-center gap-4 py-3">
+            {/* Hamburger - mobile only */}
+            <button
+              className="md:hidden text-white flex-shrink-0"
+              onClick={() => setMobileOpen(v => !v)}
+              aria-label="Toggle menu"
+            >
+              {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2 flex-shrink-0">
               <div className="relative w-12 h-12">
