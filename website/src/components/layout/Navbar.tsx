@@ -121,15 +121,6 @@ export default function Navbar() {
 
           {/* Main navbar row */}
           <div className="flex items-center gap-3 py-2.5">
-            {/* Hamburger - mobile only */}
-            <button
-              className="md:hidden text-white flex-shrink-0"
-              onClick={() => setMobileOpen(v => !v)}
-              aria-label="Toggle menu"
-            >
-              {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2 flex-shrink-0">
               <div className="relative w-9 h-9 md:w-12 md:h-12">
@@ -138,7 +129,7 @@ export default function Navbar() {
               <span className="font-bold text-base md:text-xl text-white hidden sm:block">ElektroMart</span>
             </Link>
 
-            {/* Search — hidden on mobile, shown on md+ */}
+            {/* Search — desktop only */}
             <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl">
               <input
                 type="text"
@@ -205,6 +196,15 @@ export default function Navbar() {
                 </Link>
               )}
             </div>
+
+            {/* Hamburger - mobile only, paling kanan */}
+            <button
+              className="md:hidden text-white flex-shrink-0"
+              onClick={() => setMobileOpen(v => !v)}
+              aria-label="Toggle menu"
+            >
+              {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
           </div>
 
           {/* Search bar — mobile only, baris kedua */}
