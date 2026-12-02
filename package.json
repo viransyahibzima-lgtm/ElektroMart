@@ -1,0 +1,13 @@
+{
+  "name": "elektromart-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix mobile run start",
+    "mobile": "npm --prefix mobile run start",
+    "dev": "npm --prefix website run dev",
+    "dev:website": "npm --prefix website run dev",
+    "dev:mobile": "npm --prefix mobile run start",
+    "build": "npm --prefix website run build"
+  }
+}

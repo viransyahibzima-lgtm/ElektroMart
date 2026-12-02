@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+website/.next/
+website/out/
+website/build/
+
+# Expo / mobile generated native projects and artifacts
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/android/
+mobile/ios/
+mobile/node_modules/
+.expo/
+.expo-shared/
+
+# Environment files (never commit credentials)
+.env*
+!.env.example
+.gradle-cache/
+.gradle/
+
+# Generated release artifacts and test bundles
+artifacts/
+*.apk
+*.aab
+*.tsbuildinfo
+next-env.d.ts
+bundle-test.js
+
+# SQL scripts containing hardcoded account credentials; use secure Supabase admin instead
+supabase/CREATE_LOGIN_ACCOUNTS.sql
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+*.swp
+*.swo
+
+# Agents
+.agents/
