@@ -98,8 +98,8 @@ export default function ProductCard({ product }: { product: Product }) {
             <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">Jakarta</span>
           </div>
 
-          {/* Beli + Keranjang */}
-          <div className="mt-2 flex gap-1.5">
+          {/* Beli + Keranjang — desktop hover only */}
+          <div className="mt-2 gap-1.5 hidden group-hover:flex">
             <button
               onClick={handleBuyNow}
               disabled={product.stock === 0}
@@ -114,6 +114,18 @@ export default function ProductCard({ product }: { product: Product }) {
             >
               <ShoppingCart className="w-3 h-3" />
               Keranjang
+            </button>
+          </div>
+
+          {/* Mobile: hanya tombol keranjang kecil */}
+          <div className="mt-2 flex sm:hidden">
+            <button
+              onClick={handleAddToCart}
+              disabled={product.stock === 0}
+              className="w-full bg-brand text-white text-xs font-semibold py-1.5 rounded-sm transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+            >
+              <ShoppingCart className="w-3 h-3" />
+              {product.stock === 0 ? 'Habis' : '+ Keranjang'}
             </button>
           </div>
         </div>

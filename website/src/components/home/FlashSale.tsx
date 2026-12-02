@@ -31,11 +31,11 @@ function Countdown() {
 
   return (
     <div className="flex items-center gap-1 text-sm font-bold">
-      <span className="bg-gray-900 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.h)}</span>
-      <span className="text-gray-900 text-xs">:</span>
-      <span className="bg-gray-900 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.m)}</span>
-      <span className="text-gray-900 text-xs">:</span>
-      <span className="bg-gray-900 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.s)}</span>
+      <span className="bg-gray-800 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.h)}</span>
+      <span className="text-gray-600 text-xs font-bold">:</span>
+      <span className="bg-gray-800 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.m)}</span>
+      <span className="text-gray-600 text-xs font-bold">:</span>
+      <span className="bg-gray-800 text-white px-1.5 py-0.5 rounded text-xs">{pad(time.s)}</span>
     </div>
   )
 }
@@ -47,16 +47,16 @@ export default function FlashSale({ products }: Props) {
   return (
     <section className="bg-white rounded-sm p-4 mb-3">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="flex items-center gap-1.5 bg-brand text-white px-3 py-1.5 rounded-sm">
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <div className="flex items-center gap-1.5 bg-brand text-white px-3 py-1.5 rounded-sm flex-shrink-0">
           <Zap className="w-4 h-4 fill-white" />
-          <span className="font-extrabold text-base uppercase tracking-wider">Flash Sale</span>
+          <span className="font-extrabold text-sm uppercase tracking-wider">Flash Sale</span>
         </div>
-        <div className="flex items-center gap-1.5 text-sm text-gray-600">
-          <span>Berakhir dalam</span>
+        <div className="flex items-center gap-1.5 text-sm text-gray-600 flex-shrink-0">
+          <span className="text-xs text-gray-500">Berakhir dalam</span>
           <Countdown />
         </div>
-        <Link href="/products?sort=price_asc" className="ml-auto flex items-center gap-1 text-brand text-xs font-medium hover:underline">
+        <Link href="/products?sort=price_asc" className="ml-auto flex items-center gap-1 text-brand text-xs font-medium hover:underline flex-shrink-0">
           Lihat Semua <ArrowRight className="w-3 h-3" />
         </Link>
       </div>
