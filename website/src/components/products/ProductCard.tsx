@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import { ShoppingCart, Star, Heart } from 'lucide-react'
 import { useState } from 'react'
 import { useCartStore } from '@/stores/cartStore'
-import { useAuthStore } from '@/stores/authStore'
 import { formatRupiah, discountPercent } from '@/lib/utils'
 import { mediaSrc } from '@/lib/media'
 import type { Product } from '@/types/database'
@@ -15,32 +14,27 @@ import toast from 'react-hot-toast'
 export default function ProductCard({ product }: { product: Product }) {
   const [isWished, setIsWished] = useState(false)
   const addItem = useCartStore(s => s.addItem)
-  const user = useAuthStore(s => s.user)
   const router = useRouter()
   const isOnSale = product.original_price && product.original_price > product.price
   const discount = isOnSale ? discountPercent(product.original_price!, product.price) : 0
 
-  const requireLogin = () => {
-    if (user) return true
-    toast.error('Masuk dulu untuk menambahkan ke keranjang')
-    router.push(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`)
-    return false
-  }
-
+  // Tamu boleh menambah ke keranjang; login hanya diperlukan saat membuat pesanan.
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!requireLogin()) return
-    await addItem(product)
-    toast.success('Ditambahkan ke keranjang!')
+    try {
+      await addItem(product)
+      toast.success('Ditambahkan ke keranjang!')
+    } catch {
+      toast.error('Gagal menambahkan ke keranjang')
+    }
   }
 
-  const handleBuyNow = async (e: React.MouseEvent) => {
+  const handleBuyNow = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!requireLogin()) return
-    await addItem(product)
-    router.push('/checkout')
+    if (product.stock <= 0) return
+    router.push(`/checkout?buyNow=${product.id}&qty=1`)
   }
 
   return (
@@ -90,12 +84,9 @@ export default function ProductCard({ product }: { product: Product }) {
                 <span className="text-gray-300 text-xs mx-0.5">|</span>
               </>
             )}
-            <span className="text-xs text-gray-400">Terjual {product.review_count * 3}</span>
-          </div>
-
-          {/* Location pill */}
-          <div className="mt-1.5">
-            <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">Jakarta</span>
+            {product.review_count > 0 && (
+              <span className="text-xs text-gray-400">{product.review_count} penilaian</span>
+            )}
           </div>
 
           {/* Beli + Keranjang */}

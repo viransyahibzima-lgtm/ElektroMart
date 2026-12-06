@@ -1,27 +1,41 @@
 'use client'
 
-import { useState, Suspense } from 'react'
+import { useState, Suspense, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { createClient } from '@/lib/supabase/client'
+import { getAuthErrorMessage } from '@/lib/auth-errors'
 import toast from 'react-hot-toast'
 
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const next = searchParams.get('next') ?? '/'
+  const rawNext = searchParams.get('next')
+  const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/'
+  const authError = searchParams.get('error')
   const { signIn, isLoading } = useAuthStore()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(searchParams.get('email') ?? '')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
 
+  useEffect(() => {
+    if (authError) {
+      toast.error(authError)
+    }
+  }, [authError])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail || !password) {
+      toast.error('Email dan password wajib diisi')
+      return
+    }
     try {
-      await signIn(email, password)
+      await signIn(normalizedEmail, password)
       toast.success('Berhasil masuk!')
       let dest = next
       if (dest === '/') {
@@ -32,9 +46,10 @@ function LoginForm() {
           if (profile?.role === 'admin') dest = '/admin'
         }
       }
-      router.push(dest)
-    } catch {
-      toast.error('Email atau password salah')
+      router.replace(dest)
+      router.refresh()
+    } catch (err: unknown) {
+      toast.error(getAuthErrorMessage(err, 'Email atau password salah'))
     }
   }
 
@@ -60,10 +75,19 @@ function LoginForm() {
                 required
                 className="input"
                 placeholder="email@contoh.com"
+                autoComplete="email"
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-600 mb-1.5">Password</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm text-gray-600">Password</label>
+                <Link
+                  href={`/auth/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ''}`}
+                  className="text-xs text-brand hover:text-brand-dark transition-colors"
+                >
+                  Lupa password?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   type={showPass ? 'text' : 'password'}
@@ -71,7 +95,8 @@ function LoginForm() {
                   onChange={e => setPassword(e.target.value)}
                   required
                   className="input pr-12"
-                  placeholder="••••••••"
+                  placeholder="Masukkan password"
+                  autoComplete="current-password"
                 />
                 <button
                   type="button"

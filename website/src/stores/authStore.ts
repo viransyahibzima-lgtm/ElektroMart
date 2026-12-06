@@ -5,6 +5,8 @@ import type { User } from '@supabase/supabase-js'
 import type { Profile } from '@/types/database'
 import { createClient } from '@/lib/supabase/client'
 
+export type SignUpResult = 'confirmation-email' | 'session-created' | 'existing'
+
 interface AuthStore {
   user: User | null
   profile: Profile | null
@@ -12,7 +14,7 @@ interface AuthStore {
   setUser: (user: User | null) => void
   setProfile: (profile: Profile | null) => void
   signIn: (email: string, password: string) => Promise<void>
-  signUp: (email: string, password: string, fullName: string) => Promise<void>
+  signUp: (email: string, password: string, fullName: string) => Promise<SignUpResult>
   signOut: () => Promise<void>
   fetchProfile: () => Promise<void>
 }
@@ -28,22 +30,50 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
   signIn: async (email, password) => {
     set({ isLoading: true })
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    set({ isLoading: false })
-    if (error) throw error
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    })
+    if (error) {
+      set({ isLoading: false })
+      throw error
+    }
     await get().fetchProfile()
+    set({ isLoading: false })
   },
 
   signUp: async (email, password, fullName) => {
     set({ isLoading: true })
     const supabase = createClient()
-    const { error } = await supabase.auth.signUp({
-      email,
+    const normalizedEmail = email.trim().toLowerCase()
+    const normalizedName = fullName.trim()
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
       password,
-      options: { data: { full_name: fullName } },
+      options: {
+        data: { full_name: normalizedName },
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+      },
     })
+    if (error) {
+      set({ isLoading: false })
+      throw error
+    }
+
+    // Supabase can return a user with empty identities when the email already exists
+    // (depending on project settings). Treat that as an existing account.
+    if (data.user && Array.isArray((data.user as { identities?: unknown[] }).identities) && (data.user as { identities: unknown[] }).identities.length === 0) {
+      set({ isLoading: false })
+      return 'existing'
+    }
+    if (data.session) {
+      set({ user: data.session.user })
+      await get().fetchProfile()
+      set({ isLoading: false })
+      return 'session-created'
+    }
     set({ isLoading: false })
-    if (error) throw error
+    return 'confirmation-email'
   },
 
   signOut: async () => {
@@ -55,15 +85,17 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
   fetchProfile: async () => {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
+    if (!user) {
+      set({ user: null, profile: null })
+      return
+    }
 
-    set({ user })
     const { data } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', user.id)
       .single()
 
-    if (data) set({ profile: data as Profile })
+    set({ user, profile: data as Profile })
   },
 }))

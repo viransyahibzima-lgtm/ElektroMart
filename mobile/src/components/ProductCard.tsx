@@ -34,11 +34,18 @@ export default function ProductCard({ product, onPress }: Props) {
     return false
   }
 
-  const handleBuyNow = async () => {
+  const handleBuyNow = () => {
     if (product.stock <= 0) return
-    if (!requireLogin()) return
-    await addItem(product)
-    nav.navigate('Checkout')
+    nav.navigate('Checkout', {
+      buyNow: {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.images?.[0] ?? '',
+        stock: product.stock,
+        qty: 1,
+      },
+    })
   }
 
   const isOnSale = product.original_price && product.original_price > product.price
@@ -76,7 +83,14 @@ export default function ProductCard({ product, onPress }: Props) {
           </Text>
           {product.rating > 0 && (
             <View style={styles.ratingRow}>
-              <Ionicons name="star" size={12} color="#ffa726" />
+              {[1, 2, 3, 4, 5].map(star => (
+                <Ionicons
+                  key={star}
+                  name={star <= Math.round(product.rating) ? 'star' : 'star-outline'}
+                  size={12}
+                  color="#ffa726"
+                />
+              ))}
               <Text style={styles.ratingText}>{product.rating.toFixed(1)}</Text>
             </View>
           )}
@@ -102,8 +116,8 @@ export default function ProductCard({ product, onPress }: Props) {
             style={[styles.addBtn, product.stock === 0 && styles.btnDisabled]}
             onPress={() => {
               if (product.stock <= 0) return
-              if (!requireLogin()) return
-              addItem(product)
+              // Tamu boleh menambah ke keranjang; login hanya diperlukan saat checkout.
+              void addItem(product)
             }}
             disabled={product.stock === 0}
           >

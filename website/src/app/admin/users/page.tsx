@@ -4,6 +4,8 @@ import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import AdminCard from '@/components/admin/AdminCard'
 import AdminEmptyState from '@/components/admin/AdminEmptyState'
 import DeleteUserButton from '@/components/admin/DeleteUserButton'
+import EditUserNameButton from '@/components/admin/EditUserNameButton'
+import ResetUserPasswordButton from '@/components/admin/ResetUserPasswordButton'
 import type { Profile } from '@/types/database'
 
 export default async function AdminUsersPage() {
@@ -77,7 +79,11 @@ export default async function AdminUsersPage() {
                       {user.id === currentUser?.id ? (
                         <span className="text-xs text-gray-400">Akun Anda</span>
                       ) : (
-                        <DeleteUserButton id={user.id} name={user.full_name ?? 'Tanpa nama'} />
+                        <div className="flex items-center justify-end gap-2">
+                          <EditUserNameButton id={user.id} currentName={user.full_name} />
+                          <ResetUserPasswordButton id={user.id} name={user.full_name ?? 'Tanpa nama'} />
+                          <DeleteUserButton id={user.id} name={user.full_name ?? 'Tanpa nama'} />
+                        </div>
                       )}
                     </td>
                   </tr>

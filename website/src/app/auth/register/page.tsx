@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
+import { getAuthErrorMessage } from '@/lib/auth-errors'
 import toast from 'react-hot-toast'
 
 export default function RegisterPage() {
@@ -18,13 +19,29 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const normalizedEmail = email.trim().toLowerCase()
+    const normalizedName = fullName.trim()
+    if (!normalizedName) return toast.error('Nama lengkap wajib diisi')
+    if (!normalizedEmail) return toast.error('Email wajib diisi')
     if (password.length < 6) return toast.error('Password minimal 6 karakter')
     try {
-      await signUp(email, password, fullName)
-      toast.success('Akun berhasil dibuat! Cek email kamu untuk konfirmasi.')
-      router.push('/auth/login')
+      const result = await signUp(normalizedEmail, password, normalizedName)
+      if (result === 'confirmation-email') {
+        toast.success('Akun berhasil dibuat! Cek email kamu untuk konfirmasi.')
+        router.push(`/auth/login${normalizedEmail ? `?email=${encodeURIComponent(normalizedEmail)}` : ''}`)
+        return
+      }
+      if (result === 'existing') {
+        toast('Email ini sudah terdaftar. Silakan masuk.', { icon: 'ℹ️' })
+        router.push(`/auth/login${normalizedEmail ? `?email=${encodeURIComponent(normalizedEmail)}` : ''}`)
+        return
+      }
+
+      toast.success('Akun berhasil dibuat! Kamu sudah masuk.')
+      router.replace('/account')
+      router.refresh()
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Gagal membuat akun')
+      toast.error(getAuthErrorMessage(err, 'Gagal membuat akun'))
     }
   }
 
@@ -49,7 +66,8 @@ export default function RegisterPage() {
                 onChange={e => setFullName(e.target.value)}
                 required
                 className="input"
-                placeholder="John Doe"
+                placeholder="Nama lengkap"
+                autoComplete="name"
               />
             </div>
             <div>
@@ -61,6 +79,7 @@ export default function RegisterPage() {
                 required
                 className="input"
                 placeholder="email@contoh.com"
+                autoComplete="email"
               />
             </div>
             <div>

@@ -68,15 +68,23 @@ export default function ProductDetailScreen() {
   }
 
   const handleAddToCart = async () => {
-    if (!requireLogin()) return
+    // Tamu boleh menambah ke keranjang; login hanya diperlukan saat checkout.
     await addItem(product, qty)
     Alert.alert('Berhasil!', `${product.name} ditambahkan ke keranjang`)
   }
 
-  const handleBuyNow = async () => {
-    if (!requireLogin()) return
-    await addItem(product, qty)
-    nav.navigate('Checkout')
+  const handleBuyNow = () => {
+    if (!product) return
+    nav.navigate('Checkout', {
+      buyNow: {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.images?.[0] ?? '',
+        stock: product.stock,
+        qty,
+      },
+    })
   }
 
   return (
@@ -145,7 +153,7 @@ export default function ProductDetailScreen() {
             {Object.entries(product.specifications).map(([k, v], i) => (
               <View key={k} style={[styles.specRow, i % 2 === 0 ? styles.specEven : null]}>
                 <Text style={styles.specKey}>{k}</Text>
-                <Text style={styles.specVal}>{v}</Text>
+                <Text style={styles.specVal}>{typeof v === 'string' ? v : v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)}</Text>
               </View>
             ))}
           </View>
@@ -154,13 +162,13 @@ export default function ProductDetailScreen() {
         <View style={styles.qtyRow}>
           <Text style={styles.qtyLabel}>Jumlah:</Text>
           <View style={styles.qtyControl}>
-            <TouchableOpacity onPress={() => setQty(q => Math.max(1, q - 1))} style={styles.qtyBtn}>
+            <TouchableOpacity onPress={() => setQty(q => Math.max(1, q - 1))} style={styles.qtyBtn} disabled={qty <= 1}>
               <Ionicons name="remove" size={16} color="#ee4d2d" />
             </TouchableOpacity>
             <Text style={styles.qtyVal}>{qty}</Text>
             <TouchableOpacity
               onPress={() => setQty(q => Math.min(product.stock, q + 1))}
-              style={styles.qtyBtn}
+              style={styles.qtyBtn} disabled={product.stock <= 0}
             >
               <Ionicons name="add" size={16} color="#ee4d2d" />
             </TouchableOpacity>

@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingVi
 import { useNavigation } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
 import { useAuth } from '@/contexts/AuthContext'
+import { getAuthErrorMessage } from '@/lib/auth-errors'
 import type { RootStackParamList } from '@/navigation/AppNavigator'
 
 type Nav = StackNavigationProp<RootStackParamList>
@@ -16,16 +17,24 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false)
 
   const handleRegister = async () => {
-    if (!fullName || !email || !password) return Alert.alert('Error', 'Semua field wajib diisi')
+    const normalizedName = fullName.trim()
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedName || !normalizedEmail || !password) return Alert.alert('Error', 'Semua field wajib diisi')
     if (password.length < 6) return Alert.alert('Error', 'Password minimal 6 karakter')
     setLoading(true)
     try {
-      await signUp(email, password, fullName)
-      Alert.alert('Berhasil!', 'Akun berhasil dibuat. Silakan cek email untuk konfirmasi.', [
+      const result = await signUp(normalizedEmail, password, normalizedName)
+      const message =
+        result === 'existing'
+          ? 'Email ini sudah terdaftar. Silakan masuk atau gunakan "Lupa password".'
+          : result === 'session-created'
+            ? 'Akun berhasil dibuat. Kamu bisa langsung masuk.'
+            : 'Akun berhasil dibuat. Silakan cek email untuk konfirmasi.'
+      Alert.alert(result === 'existing' ? 'Info' : 'Berhasil', message, [
         { text: 'OK', onPress: () => nav.navigate('Login') }
       ])
     } catch (err: unknown) {
-      Alert.alert('Gagal', err instanceof Error ? err.message : 'Terjadi kesalahan')
+      Alert.alert('Gagal', getAuthErrorMessage(err, 'Gagal membuat akun'))
     } finally {
       setLoading(false)
     }

@@ -5,12 +5,12 @@ import {
 } from 'react-native'
 import { Image } from 'expo-image'
 import { Ionicons } from '@expo/vector-icons'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
 import { supabase } from '@/lib/supabase'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
-import { PROVINCES, estimateDelivery } from '@/lib/shipping'
+import { PROVINCES, estimateDelivery, shippingCost } from '@/lib/shipping'
 import type { RootStackParamList } from '@/navigation/AppNavigator'
 import type { UserAddress } from '@/types/database'
 
@@ -43,6 +43,8 @@ const emptyAddress = {
 
 export default function CheckoutScreen() {
   const nav = useNavigation<Nav>()
+  const route = useRoute<any>()
+  const buyNow = route.params?.buyNow as { id: string; name: string; price: number; image: string; stock: number; qty: number } | undefined
   const { items, removeItem } = useCart()
   const { user } = useAuth()
 
@@ -61,10 +63,13 @@ export default function CheckoutScreen() {
   const [notes, setNotes] = useState('')
 
   const [unselected, setUnselected] = useState<string[]>([])
-  const selectedItems = items.filter(i => !unselected.includes(i.product_id))
+  const cartSelectedItems = items.filter(i => !unselected.includes(i.product_id))
+  const selectedItems = buyNow
+    ? [{ id: `buy-now-${buyNow.id}`, user_id: user?.id ?? '', product_id: buyNow.id, quantity: Math.min(buyNow.qty || 1, Math.max(1, buyNow.stock || buyNow.qty || 1)), created_at: '', updated_at: '', product: { id: buyNow.id, category_id: '', name: buyNow.name, slug: '', description: '', price: buyNow.price, original_price: null, stock: buyNow.stock, images: [buyNow.image], specifications: {}, brand: '', sku: null, is_featured: false, is_active: true, rating: 0, review_count: 0, created_at: '', updated_at: '' } as any }]
+    : cartSelectedItems
   const allSelected = unselected.length === 0
   const total = selectedItems.reduce((s, i) => s + i.product.price * i.quantity, 0)
-  const shipping = total === 0 || total >= 500000 ? 0 : 25000
+  const shipping = shippingCost(total)
 
   const toggleItem = (productId: string) =>
     setUnselected(prev => prev.includes(productId) ? prev.filter(id => id !== productId) : [...prev, productId])
@@ -165,49 +170,43 @@ export default function CheckoutScreen() {
         { text: 'Tambah Alamat', onPress: openPicker },
       ])
     }
-
     setLoading(true)
     try {
-      const payload = {
-        user_id: user.id,
-        total_amount: total + shipping,
-        status: 'pending',
-        estimated_delivery: estimateDelivery(selectedAddress.province, selectedAddress.city),
-        shipping_name: selectedAddress.recipient_name,
-        shipping_phone: selectedAddress.phone,
-        shipping_address: selectedAddress.address,
-        shipping_city: selectedAddress.city,
-        shipping_postal: selectedAddress.postal_code,
-        notes,
-        payment_method: payment,
-      }
-      let { data: order, error } = await supabase.from('orders').insert(payload).select().single()
-
-      // Kolom estimated_delivery baru ada setelah migration 005 dijalankan
-      if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-        const { estimated_delivery: _eta, ...legacy } = payload
-        ;({ data: order, error } = await supabase.from('orders').insert(legacy).select().single())
-      }
-
+      // Pembuatan pesanan dilakukan di server (RPC) supaya harga, ongkir,
+      // stok, dan total dihitung ulang dari database — bukan dari client.
+      // orders + order_items dibuat dalam satu transaksi.
+      const { error } = await supabase.rpc('create_order', {
+        p_items: selectedItems.map(i => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+        })),
+        p_shipping_name: selectedAddress.recipient_name,
+        p_shipping_phone: selectedAddress.phone,
+        p_shipping_address: selectedAddress.address,
+        p_shipping_city: selectedAddress.city,
+        p_shipping_postal: selectedAddress.postal_code,
+        p_payment_method: payment,
+        p_notes: notes || null,
+        p_estimated_delivery: estimateDelivery(selectedAddress.province, selectedAddress.city),
+      })
       if (error) throw error
-
-      await supabase.from('order_items').insert(
-        selectedItems.map(i => ({ order_id: order.id, product_id: i.product_id, quantity: i.quantity, unit_price: i.product.price }))
+      if (!buyNow) {
+        await Promise.all(selectedItems.map(i => removeItem(i.product_id)))
+      }
+      Alert.alert(
+        'Pesanan Berhasil!',
+        `Pesananmu sedang diproses. Estimasi tiba ${estimateDelivery(selectedAddress.province, selectedAddress.city)}.\nTerima kasih sudah belanja di ElektroMart.`,
+        [{ text: 'Lihat Pesanan', onPress: () => nav.navigate('Orders') }]
       )
-      await Promise.all(selectedItems.map(i => removeItem(i.product_id)))
-
-      Alert.alert('Pesanan Berhasil! 🎉', 'Pesananmu sedang diproses. Terima kasih telah berbelanja!', [
-        { text: 'Lihat Pesanan', onPress: () => nav.navigate('Orders') },
-        { text: 'Belanja Lagi', onPress: () => nav.navigate('Tabs', { screen: 'Products' }) },
-      ])
-    } catch {
-      Alert.alert('Gagal', 'Terjadi kesalahan. Coba lagi.')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal membuat pesanan.'
+      Alert.alert('Gagal', message)
     } finally {
       setLoading(false)
     }
   }
 
-  if (items.length === 0) {
+  if (!buyNow && items.length === 0) {
     return (
       <View style={styles.emptyWrap}>
         <Ionicons name="cart-outline" size={60} color="#d1d5db" />
@@ -296,7 +295,7 @@ export default function CheckoutScreen() {
             </TouchableOpacity>
           </View>
           {items.map(item => {
-            const checked = !unselected.includes(item.product_id)
+            const checked = buyNow ? true : !unselected.includes(item.product_id)
             return (
               <TouchableOpacity
                 key={item.product_id}

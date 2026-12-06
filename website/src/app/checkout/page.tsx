@@ -1,25 +1,25 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useCartStore } from '@/stores/cartStore'
 import { useAuthStore } from '@/stores/authStore'
 import { formatRupiah } from '@/lib/utils'
-import { PROVINCES, estimateDelivery } from '@/lib/shipping'
+import { PROVINCES, estimateDelivery, shippingCost } from '@/lib/shipping'
 import { mediaSrc } from '@/lib/media'
 import { CheckCircle, Check, MapPin, Plus, Truck, MessageSquare, CreditCard, ChevronRight, X, ShoppingCart } from 'lucide-react'
 import toast from 'react-hot-toast'
 import type { UserAddress } from '@/types/database'
 
 const PAYMENT_METHODS = [
-  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '🟠' },
+  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '🧡' },
   { id: 'gopay', label: 'GoPay', desc: 'Bayar dengan saldo GoPay', icon: '💙' },
   { id: 'ovo', label: 'OVO', desc: 'Bayar dengan saldo OVO', icon: '💜' },
   { id: 'transfer_bank', label: 'Transfer Bank', desc: 'BCA / BNI / Mandiri / BRI', icon: '🏦' },
-  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '🏠' },
+  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '📦' },
 ]
 
 const LABELS = ['Rumah', 'Kantor', 'Lainnya']
@@ -36,11 +36,24 @@ const emptyAddress = {
 }
 
 export default function CheckoutPage() {
+  return (
+    <Suspense fallback={null}>
+      <CheckoutContent />
+    </Suspense>
+  )
+}
+
+function CheckoutContent() {
   const router = useRouter()
   const { items, removeItem } = useCartStore()
   const { user } = useAuthStore()
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
+  const searchParams = useSearchParams()
+  const buyNowId = searchParams.get('buyNow')
+  const buyNowQty = Math.max(1, Number(searchParams.get('qty') || '1'))
+  const [buyNowProduct, setBuyNowProduct] = useState<import('@/types/database').Product | null>(null)
+  const [buyNowLoading, setBuyNowLoading] = useState(!!buyNowId)
 
   const [addresses, setAddresses] = useState<UserAddress[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -54,11 +67,48 @@ export default function CheckoutPage() {
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [notes, setNotes] = useState('')
 
-  const [unselected, setUnselected] = useState<string[]>([])
-  const selectedItems = items.filter(i => !unselected.includes(i.product_id))
-  const allSelected = unselected.length === 0
+  // Seleksi awal bisa diteruskan dari halaman keranjang lewat ?selected=id1,id2
+  const preSelectedParam = searchParams.get('selected')
+  const [unselected, setUnselected] = useState<string[] | null>(null)
+
+  useEffect(() => {
+    if (!buyNowId) return
+    let cancelled = false
+    ;(async () => {
+      setBuyNowLoading(true)
+      const supabase = createClient()
+      const { data } = await supabase.from('products').select('*').eq('id', buyNowId).single()
+      if (!cancelled) {
+        setBuyNowProduct((data as import('@/types/database').Product | null) ?? null)
+        setBuyNowLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [buyNowId])
+
+  const effectiveUnselected = useMemo(() =>
+    (unselected ?? (
+      preSelectedParam != null
+        ? items.filter(i => !preSelectedParam.split(',').includes(i.product_id)).map(i => i.product_id)
+        : []
+    )).filter(id => items.some(i => i.product_id === id)),
+  [unselected, preSelectedParam, items])
+
+  const cartSelectedItems = items.filter(i => !effectiveUnselected.includes(i.product_id))
+  const selectedItems = buyNowId
+    ? (buyNowProduct ? [{
+        id: `buy-now-${buyNowProduct.id}`,
+        user_id: user?.id ?? '',
+        product_id: buyNowProduct.id,
+        quantity: Math.min(buyNowQty, Math.max(1, buyNowProduct.stock || buyNowQty)),
+        created_at: '',
+        updated_at: '',
+        product: buyNowProduct,
+      }] : [])
+    : cartSelectedItems
+  const allSelected = effectiveUnselected.length === 0
   const total = selectedItems.reduce((s, i) => s + i.product.price * i.quantity, 0)
-  const shipping = total === 0 || total >= 500000 ? 0 : 25000
+  const shipping = shippingCost(total)
   const selectedAddress = addresses.find(a => a.id === selectedId) ?? null
   const eta = selectedAddress ? estimateDelivery(selectedAddress.province, selectedAddress.city) : '2 - 3 hari'
   const paymentMeta = PAYMENT_METHODS.find(m => m.id === payment) ?? PAYMENT_METHODS[0]
@@ -139,9 +189,14 @@ export default function CheckoutPage() {
     setPickerOpen(false)
   }
 
-  const toggleItem = (productId: string) =>
-    setUnselected(prev => prev.includes(productId) ? prev.filter(id => id !== productId) : [...prev, productId])
-  const toggleAll = () => setUnselected(allSelected ? items.map(i => i.product_id) : [])
+  const toggleItem = (productId: string) => {
+    if (buyNowId) return
+    setUnselected(effectiveUnselected.includes(productId) ? effectiveUnselected.filter(id => id !== productId) : [...effectiveUnselected, productId])
+  }
+  const toggleAll = () => {
+    if (buyNowId) return
+    setUnselected(allSelected ? items.map(i => i.product_id) : [])
+  }
 
   const handleOrder = async () => {
     if (selectedItems.length === 0) {
@@ -150,7 +205,7 @@ export default function CheckoutPage() {
     }
     if (!user) {
       toast.error('Masuk dulu untuk membuat pesanan')
-      router.push('/auth/login')
+      router.push('/auth/login?next=/checkout')
       return
     }
     if (!selectedAddress) {
@@ -162,41 +217,33 @@ export default function CheckoutPage() {
     setSubmitting(true)
     const supabase = createClient()
     try {
-      const payload = {
-        user_id: user.id,
-        total_amount: total + shipping,
-        status: 'pending',
-        estimated_delivery: estimateDelivery(selectedAddress.province, selectedAddress.city),
-        shipping_name: selectedAddress.recipient_name,
-        shipping_phone: selectedAddress.phone,
-        shipping_address: selectedAddress.address,
-        shipping_city: selectedAddress.city,
-        shipping_postal: selectedAddress.postal_code,
-        notes,
-        payment_method: payment,
-      }
-      let { data: order, error } = await supabase.from('orders').insert(payload).select().single()
-
-      // Kolom estimated_delivery baru ada setelah migration 005 dijalankan
-      if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-        const { estimated_delivery: _eta, ...legacy } = payload
-        ;({ data: order, error } = await supabase.from('orders').insert(legacy).select().single())
-      }
+      // Pembuatan pesanan dilakukan di server (RPC) supaya harga, ongkir,
+      // stok, dan total dihitung ulang dari database — bukan dari client.
+      // orders + order_items dibuat dalam satu transaksi.
+      const { error } = await supabase.rpc('create_order', {
+        p_items: selectedItems.map(i => ({
+          product_id: i.product_id,
+          quantity: i.quantity,
+        })),
+        p_shipping_name: selectedAddress.recipient_name,
+        p_shipping_phone: selectedAddress.phone,
+        p_shipping_address: selectedAddress.address,
+        p_shipping_city: selectedAddress.city,
+        p_shipping_postal: selectedAddress.postal_code,
+        p_payment_method: payment,
+        p_notes: notes || null,
+        p_estimated_delivery: estimateDelivery(selectedAddress.province, selectedAddress.city),
+      })
 
       if (error) throw error
 
-      await supabase.from('order_items').insert(
-        selectedItems.map(i => ({
-          order_id: order.id,
-          product_id: i.product_id,
-          quantity: i.quantity,
-          unit_price: i.product.price,
-        }))
-      )
-      await Promise.all(selectedItems.map(i => removeItem(i.product_id)))
+      if (!buyNowId) {
+        await Promise.all(selectedItems.map(i => removeItem(i.product_id)))
+      }
       setDone(true)
     } catch (err: unknown) {
-      toast.error('Gagal membuat pesanan. Silakan coba lagi.')
+      const message = err instanceof Error ? err.message : 'Gagal membuat pesanan. Silakan coba lagi.'
+      toast.error(message)
       console.error(err)
     } finally {
       setSubmitting(false)
@@ -223,7 +270,26 @@ export default function CheckoutPage() {
     )
   }
 
-  if (items.length === 0) {
+  if (buyNowId && buyNowLoading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 pt-24 pb-16 text-center">
+        <p className="text-gray-500">Memuat produk...</p>
+      </div>
+    )
+  }
+
+  if (buyNowId && !buyNowProduct) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 pt-24 pb-16 text-center">
+        <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+        <h1 className="text-xl font-bold text-gray-800 mb-2">Produk tidak ditemukan</h1>
+        <p className="text-gray-500 text-sm mb-6">Produk yang ingin dibeli tidak tersedia.</p>
+        <Link href="/products" className="btn-primary inline-block">Kembali Belanja</Link>
+      </div>
+    )
+  }
+
+  if (!buyNowId && items.length === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 pt-24 pb-16 text-center">
         <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
@@ -238,7 +304,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-40">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Checkout</h1>
+      <h1 className="text-3xl font-bold text-gray-800 mb-6">{buyNowId ? 'Beli Langsung' : 'Checkout'}</h1>
 
       {!user && (
         <div className="card p-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -302,6 +368,7 @@ export default function CheckoutPage() {
       <div className="card mb-4">
         <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between">
           <h2 className="text-gray-800 font-bold">Produk Dipesan</h2>
+          {!buyNowId && (
           <button
             type="button"
             onClick={toggleAll}
@@ -312,19 +379,22 @@ export default function CheckoutPage() {
             </span>
             Pilih Semua
           </button>
+          )}
         </div>
         <div className="divide-y divide-surface-border">
-          {items.map(item => {
-            const checked = !unselected.includes(item.product_id)
+          {(buyNowId ? selectedItems : items).map(item => {
+            const checked = buyNowId ? true : !effectiveUnselected.includes(item.product_id)
             return (
               <div
                 key={item.product_id}
                 onClick={() => toggleItem(item.product_id)}
                 className={`px-5 py-4 flex gap-3 items-center cursor-pointer select-none transition-opacity ${checked ? '' : 'opacity-45'}`}
               >
+                {!buyNowId && (
                 <span className={`w-4 h-4 rounded-sm border flex items-center justify-center flex-shrink-0 ${checked ? 'bg-brand border-brand' : 'border-gray-300'}`}>
                   {checked && <Check className="w-3 h-3 text-white" />}
                 </span>
+                )}
                 <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-surface flex-shrink-0">
                   <Image
                     src={mediaSrc(item.product.images[0])}
@@ -619,7 +689,7 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => { setPayment(pendingPayment); setPaymentOpen(false) }}
-                className="w-full bg-[#ee4d2d] hover:bg-[#d73211] text-gray-800 font-bold rounded-md py-3 transition-colors"
+                className="w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold rounded-md py-3 transition-colors"
               >
                 Pilih Metode Pembayaran
               </button>

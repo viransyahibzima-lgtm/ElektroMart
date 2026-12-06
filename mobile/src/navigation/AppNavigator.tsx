@@ -27,7 +27,7 @@ import { useCart } from '@/contexts/CartContext'
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined
   ProductDetail: { slug: string }
-  Checkout: undefined
+  Checkout: { buyNow?: { id: string; name: string; price: number; image: string; stock: number; qty: number } } | undefined
   Login: undefined
   Register: undefined
   Orders: undefined

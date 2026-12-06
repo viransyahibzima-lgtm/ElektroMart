@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { ShoppingCart, Zap, Minus, Plus } from 'lucide-react'
 import { useCartStore } from '@/stores/cartStore'
-import { useAuthStore } from '@/stores/authStore'
 import type { Product } from '@/types/database'
 import toast from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
@@ -12,28 +11,23 @@ export default function ProductActions({ product }: { product: Product }) {
   const [qty, setQty] = useState(1)
   const [loading, setLoading] = useState(false)
   const addItem = useCartStore(s => s.addItem)
-  const user = useAuthStore(s => s.user)
   const router = useRouter()
 
-  const requireLogin = () => {
-    if (user) return true
-    toast.error('Masuk dulu untuk menambahkan ke keranjang')
-    router.push(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`)
-    return false
-  }
-
   const handleAddToCart = async () => {
-    if (!requireLogin()) return
     setLoading(true)
-    await addItem(product, qty)
-    toast.success(`Ditambahkan ke keranjang!`)
-    setLoading(false)
+    try {
+      await addItem(product, qty)
+      toast.success('Ditambahkan ke keranjang!')
+    } catch {
+      toast.error('Gagal menambahkan ke keranjang')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleBuyNow = async () => {
-    if (!requireLogin()) return
-    await addItem(product, qty)
-    router.push('/checkout')
+  const handleBuyNow = () => {
+    if (product.stock <= 0) return
+    router.push(`/checkout?buyNow=${product.id}&qty=${qty}`)
   }
 
   if (product.stock === 0) {
@@ -79,7 +73,8 @@ export default function ProductActions({ product }: { product: Product }) {
         </button>
         <button
           onClick={handleBuyNow}
-          className="flex-1 flex items-center justify-center gap-2 btn-primary text-sm py-3 rounded-sm"
+          disabled={loading}
+          className="flex-1 flex items-center justify-center gap-2 btn-primary text-sm py-3 rounded-sm disabled:opacity-50"
         >
           <Zap className="w-4 h-4" />
           Beli Sekarang
