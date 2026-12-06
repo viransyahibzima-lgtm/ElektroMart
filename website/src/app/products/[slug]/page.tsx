@@ -106,8 +106,6 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
                   </div>
                   <span className="text-gray-300">|</span>
                   <span className="text-gray-500 text-sm">{p.review_count} Penilaian</span>
-                  <span className="text-gray-300">|</span>
-                  <span className="text-gray-500 text-sm">Terjual {p.review_count * 3}</span>
                 </>
               )}
             </div>
@@ -185,7 +183,9 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
             {Object.entries(p.specifications).map(([key, val]) => (
               <div key={key} className="flex py-2 border-b border-gray-50">
                 <span className="text-gray-400 text-sm w-40 flex-shrink-0 capitalize">{key}</span>
-                <span className="text-gray-700 text-sm">{val}</span>
+                <span className="text-gray-700 text-sm break-words">
+                  {typeof val === 'string' ? val : val == null ? '' : typeof val === 'object' ? JSON.stringify(val) : String(val)}
+                </span>
               </div>
             ))}
           </div>

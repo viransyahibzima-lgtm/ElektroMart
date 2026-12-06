@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { mkdir, writeFile, unlink } from 'fs/promises'
+import { mkdir, writeFile } from 'fs/promises'
 import path from 'path'
 import { requireAdmin } from '@/lib/adminAuth'
 
@@ -38,27 +38,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Ukuran gambar maksimal 5 MB' }, { status: 413 })
   }
 
-  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-  const relPath = `${folder}/${name}`
-  const buffer = Buffer.from(await file.arrayBuffer())
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
+  const key = `${folder}/${name}`
+  const bytes = Buffer.from(await file.arrayBuffer())
 
-  // 1) Simpan dulu di folder public lokal (agar web tetap bisa offline)
-  const dir = path.join(process.cwd(), 'public', 'uploads', folder)
-  await mkdir(dir, { recursive: true })
-  const localFile = path.join(dir, name)
-  await writeFile(localFile, buffer)
-
-  // 2) Salin juga ke Supabase Storage
-  const { error } = await auth.admin.storage
-    .from('products')
-    .upload(relPath, buffer, { contentType: file.type, upsert: false })
+  // Simpan ke Supabase Storage (sumber utama, persisten di Vercel).
+  const { error } = await auth.admin.storage.from('products').upload(key, bytes, {
+    contentType: file.type,
+    upsert: false,
+  })
 
   if (error) {
-    await unlink(localFile).catch(() => {})
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const { data } = auth.admin.storage.from('products').getPublicUrl(relPath)
+  // Salinan lokal opsional untuk dev/offline; jangan gagalkan request di serverless.
+  const dir = path.join(process.cwd(), 'public', 'uploads', folder)
+  try {
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(dir, name), bytes)
+  } catch {
+    // ignore (mis. filesystem read-only di Vercel)
+  }
 
-  return NextResponse.json({ url: data.publicUrl, localPath: `/uploads/${relPath}` })
+  const { data } = auth.admin.storage.from('products').getPublicUrl(key)
+  return NextResponse.json({ url: data.publicUrl })
 }

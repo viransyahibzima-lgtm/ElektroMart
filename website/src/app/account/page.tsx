@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/stores/authStore'
 import { formatRupiah } from '@/lib/utils'
-import { Package, Clock, CheckCircle, Truck, XCircle, MapPin } from 'lucide-react'
+import { Package, Clock, CheckCircle, Truck, XCircle, MapPin, Pencil, X, Check } from 'lucide-react'
+import toast from 'react-hot-toast'
 import type { Order } from '@/types/database'
 
 const paymentLabels: Record<string, string> = {
@@ -18,18 +19,45 @@ const paymentLabels: Record<string, string> = {
 }
 
 const statusMap: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  pending:    { label: 'Menunggu',  color: 'text-yellow-400', icon: Clock },
-  paid:       { label: 'Dibayar',   color: 'text-blue-400',   icon: CheckCircle },
+  pending:    { label: 'Menunggu',  color: 'text-yellow-600', icon: Clock },
+  paid:       { label: 'Dibayar',   color: 'text-blue-600',   icon: CheckCircle },
   processing: { label: 'Diproses', color: 'text-brand',       icon: Package },
-  shipped:    { label: 'Dikirim',   color: 'text-cyan-400',   icon: Truck },
-  delivered:  { label: 'Diterima',  color: 'text-green-400',  icon: CheckCircle },
-  cancelled:  { label: 'Dibatalkan',color: 'text-red-400',    icon: XCircle },
+  shipped:    { label: 'Dikirim',   color: 'text-cyan-600',   icon: Truck },
+  delivered:  { label: 'Diterima',  color: 'text-green-600',  icon: CheckCircle },
+  cancelled:  { label: 'Dibatalkan',color: 'text-red-600',    icon: XCircle },
 }
 
 export default function AccountPage() {
-  const { user, profile } = useAuthStore()
+  const { user, profile, fetchProfile } = useAuthStore()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState('')
+  const [savingName, setSavingName] = useState(false)
+
+  useEffect(() => {
+    if (!user) {
+      fetchProfile()
+    }
+  }, [user, fetchProfile])
+
+  const handleSaveName = async () => {
+    if (!nameInput.trim()) return toast.error('Nama tidak boleh kosong')
+    setSavingName(true)
+    const supabase = createClient()
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: nameInput.trim(), updated_at: new Date().toISOString() })
+      .eq('id', user!.id)
+    setSavingName(false)
+    if (error) {
+      toast.error('Gagal menyimpan nama')
+      return
+    }
+    toast.success('Nama berhasil diubah')
+    setEditingName(false)
+    fetchProfile()
+  }
 
   useEffect(() => {
     if (!user) return
@@ -50,87 +78,141 @@ export default function AccountPage() {
     return () => clearInterval(t)
   }, [user])
 
-  if (!user) return null
+  if (!user) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 pt-24 pb-16 text-center">
+        <Package className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+        <h1 className="text-xl font-bold text-gray-800 mb-2">Masuk untuk melihat akun</h1>
+        <p className="text-gray-500 text-sm mb-6">Silakan login untuk melihat profil dan riwayat pesanan.</p>
+        <Link href="/auth/login?next=/account" className="btn-primary inline-block">Masuk</Link>
+      </div>
+    )
+  }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">
-      <div className="mb-8 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-white mb-1">Akun Saya</h1>
-          <p className="text-gray-400">{profile?.full_name ?? user.email}</p>
-        </div>
-        <Link
-          href="/account/addresses"
-          className="flex items-center gap-2 text-brand hover:text-brand-light text-sm font-semibold whitespace-nowrap"
-        >
-          <MapPin className="w-4 h-4" /> Alamat Saya
-        </Link>
-      </div>
+    <div className="max-w-5xl mx-auto px-4 pt-24 pb-16">
+      <h1 className="text-3xl font-bold text-gray-800 mb-8">Akun Saya</h1>
 
-      <h2 className="text-xl font-bold text-white mb-5 flex items-center gap-2">
-        <Package className="w-5 h-5 text-brand" />
-        Pesanan Saya ({orders.length})
-      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Profile card */}
+        <div className="card p-6 h-fit">
+          <div className="w-16 h-16 rounded-full bg-brand/20 flex items-center justify-center text-brand font-bold text-2xl mb-4">
+            {profile?.full_name?.[0]?.toUpperCase() ?? user.email?.[0]?.toUpperCase()}
+          </div>
 
-      {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="card p-5 animate-pulse">
-              <div className="h-4 bg-surface-border rounded w-1/3 mb-3" />
-              <div className="h-3 bg-surface-border rounded w-1/2" />
+          {editingName ? (
+            <div className="w-full mb-2">
+              <input
+                type="text"
+                value={nameInput}
+                onChange={e => setNameInput(e.target.value)}
+                className="input text-sm mb-2"
+                placeholder="Nama lengkap"
+                autoFocus
+                onKeyDown={e => e.key === 'Enter' && handleSaveName()}
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveName}
+                  disabled={savingName}
+                  className="flex-1 flex items-center justify-center gap-1 btn-primary py-1.5 text-xs"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {savingName ? 'Menyimpan...' : 'Simpan'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(false)}
+                  className="flex-1 flex items-center justify-center gap-1 btn-outline py-1.5 text-xs"
+                >
+                  <X className="w-3.5 h-3.5" /> Batal
+                </button>
+              </div>
             </div>
-          ))}
+          ) : (
+            <div className="flex items-center gap-2 mb-1">
+              <h2 className="text-gray-800 font-semibold">{profile?.full_name ?? 'Pengguna'}</h2>
+              <button
+                type="button"
+                onClick={() => { setNameInput(profile?.full_name ?? ''); setEditingName(true) }}
+                className="text-gray-400 hover:text-brand transition-colors"
+                title="Ubah nama"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <p className="text-gray-500 text-sm">{user.email}</p>
+          {profile?.phone && <p className="text-gray-500 text-sm mt-1">{profile.phone}</p>}
+          <div className="mt-4 pt-4 border-t border-surface-border">
+            <p className="text-xs text-gray-600">Member sejak</p>
+            <p className="text-gray-500 text-sm">
+              {new Date(user.created_at).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+            </p>
+          </div>
+          <div className="mt-4 pt-4 border-t border-surface-border">
+            <Link href="/account/addresses" className="flex items-center gap-2 text-sm text-gray-500 hover:text-brand transition-colors">
+              <MapPin className="w-4 h-4" /> Alamat Pengiriman
+            </Link>
+          </div>
         </div>
-      ) : orders.length === 0 ? (
-        <div className="card p-12 text-center">
-          <Package className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-          <h3 className="text-white font-semibold mb-2">Belum ada pesanan</h3>
-          <p className="text-gray-400 text-sm mb-4">Kamu belum pernah melakukan pembelian</p>
-          <a href="/products" className="btn-primary inline-block">Mulai Belanja</a>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {orders.map(order => {
-            const status = statusMap[order.status]
-            const StatusIcon = status?.icon ?? Clock
-            return (
-              <div key={order.id} className="card p-5">
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div>
-                    <p className="text-white font-semibold text-sm">
-                      #{order.id.slice(0, 8).toUpperCase()}
-                    </p>
-                    <p className="text-gray-400 text-xs mt-0.5">
-                      {new Date(order.created_at).toLocaleDateString('id-ID', {
-                        year: 'numeric', month: 'long', day: 'numeric',
-                      })}
-                    </p>
+
+        {/* Orders */}
+        <div className="md:col-span-2 space-y-4">
+          <h2 className="text-xl font-semibold text-gray-800">Riwayat Pesanan</h2>
+          {loading ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => <div key={i} className="card h-24 animate-pulse" />)}
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="card p-10 text-center">
+              <Package className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+              <p className="text-gray-500">Belum ada pesanan</p>
+              <Link href="/products" className="btn-primary mt-4 inline-block text-sm">Mulai Belanja</Link>
+            </div>
+          ) : (
+            orders.map(order => {
+              const status = statusMap[order.status] ?? statusMap.pending
+              const StatusIcon = status.icon
+              return (
+                <div key={order.id} className="card p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <p className="text-gray-500 text-xs">#{order.id.slice(0, 8).toUpperCase()}</p>
+                      <p className="text-gray-600 text-xs">
+                        {new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </p>
+                    </div>
+                    <div className={`flex items-center gap-1.5 text-sm font-medium ${status.color}`}>
+                      <StatusIcon className="w-4 h-4" />
+                      {status.label}
+                    </div>
                   </div>
-                  <div className={`flex items-center gap-1.5 text-sm font-medium ${status?.color}`}>
-                    <StatusIcon className="w-4 h-4" />
-                    {status?.label ?? order.status}
-                  </div>
-                </div>
-                <div className="border-t border-surface-border pt-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-400 text-xs">Tujuan: {order.shipping_city}</p>
-                    <p className="text-gray-400 text-xs">
-                      Pembayaran: {order.payment_method ? paymentLabels[order.payment_method] ?? order.payment_method : '-'}
-                    </p>
-                    {order.estimated_delivery && (
-                      <p className="text-brand text-xs font-medium">Estimasi tiba: {order.estimated_delivery}</p>
+                  <div className="space-y-1">
+                    {order.order_items?.slice(0, 2).map(item => (
+                      <p key={item.id} className="text-gray-500 text-sm truncate">
+                        {item.product?.name} x {item.quantity}
+                      </p>
+                    ))}
+                    {(order.order_items?.length ?? 0) > 2 && (
+                      <p className="text-gray-600 text-xs">+{(order.order_items?.length ?? 0) - 2} produk lainnya</p>
                     )}
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-400">Total Pembayaran</p>
-                    <p className="text-white font-bold">{formatRupiah(order.total_amount)}</p>
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-surface-border">
+                    <p className="text-gray-500 text-xs">
+                      {paymentLabels[order.payment_method ?? ''] ?? order.payment_method ?? 'Transfer Bank'}
+                      {order.estimated_delivery ? ` . Estimasi ${order.estimated_delivery}` : ''}
+                    </p>
+                    <span className="text-brand font-semibold">{formatRupiah(order.total_amount)}</span>
                   </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

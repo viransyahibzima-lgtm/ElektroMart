@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Star, User } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/authStore'
 import type { Product, Review } from '@/types/database'
 import toast from 'react-hot-toast'
@@ -19,6 +20,7 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
   const [hovered, setHovered] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const { user } = useAuthStore()
+  const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,13 +40,14 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
       setComment('')
       setRating(5)
       toast.success('Ulasan berhasil dikirim!')
+      router.refresh()
     }
     setSubmitting(false)
   }
 
   return (
     <div className="mt-16">
-      <h2 className="text-2xl font-bold text-white mb-8 flex items-center gap-2">
+      <h2 className="text-2xl font-bold text-gray-800 mb-8 flex items-center gap-2">
         <span className="w-1 h-6 bg-brand rounded-full" />
         Ulasan Pembeli ({reviews.length})
       </h2>
@@ -53,11 +56,11 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
         {/* Form */}
         <div className="lg:col-span-1">
           <div className="card p-6">
-            <h3 className="text-white font-semibold mb-4">Tulis Ulasan</h3>
+            <h3 className="text-gray-800 font-semibold mb-4">Tulis Ulasan</h3>
             {user ? (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <p className="text-gray-400 text-sm mb-2">Rating</p>
+                  <p className="text-gray-500 text-sm mb-2">Rating</p>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map(s => (
                       <button
@@ -91,7 +94,7 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
               </form>
             ) : (
               <div className="text-center py-4">
-                <p className="text-gray-400 text-sm mb-3">Login untuk menulis ulasan</p>
+                <p className="text-gray-500 text-sm mb-3">Login untuk menulis ulasan</p>
                 <a href="/auth/login" className="btn-primary inline-block text-sm py-2 px-4">
                   Login
                 </a>
@@ -103,7 +106,7 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
         {/* Reviews list */}
         <div className="lg:col-span-2 space-y-4">
           {reviews.length === 0 ? (
-            <div className="card p-8 text-center text-gray-400">
+            <div className="card p-8 text-center text-gray-500">
               Belum ada ulasan. Jadilah yang pertama mengulas!
             </div>
           ) : (
@@ -115,7 +118,7 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-white font-medium text-sm">
+                      <span className="text-gray-800 font-medium text-sm">
                         {review.profile?.full_name ?? 'Pengguna'}
                       </span>
                       <span className="text-gray-500 text-xs">
@@ -135,7 +138,7 @@ export default function ReviewSection({ product, reviews: initialReviews }: Prop
                   </div>
                 </div>
                 {review.comment && (
-                  <p className="text-gray-300 text-sm leading-relaxed">{review.comment}</p>
+                  <p className="text-gray-700 text-sm leading-relaxed">{review.comment}</p>
                 )}
               </div>
             ))

@@ -27,14 +27,23 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const pathname = request.nextUrl.pathname
 
+  // Saat redirect, cookie sesi yang baru di-refresh harus tetap dibawa.
+  const redirectWithCookies = (url: URL) => {
+    const redirect = NextResponse.redirect(url)
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie))
+    return redirect
+  }
+
   // --- Proteksi halaman yang butuh login ---
-  const authRequired = ['/account', '/checkout', '/admin']
+  // /checkout sengaja tidak diblokir: guest boleh lihat keranjang/checkout,
+  // tetapi aksi submit pesanan tetap divalidasi di halaman (harus login).
+  const authRequired = ['/account', '/admin']
   const needsAuth = authRequired.some(p => pathname.startsWith(p))
 
   if (needsAuth && !user) {
     const loginUrl = new URL('/auth/login', request.url)
     loginUrl.searchParams.set('next', pathname)
-    return NextResponse.redirect(loginUrl)
+    return redirectWithCookies(loginUrl)
   }
 
   // --- Proteksi halaman admin: harus role = 'admin' ---
@@ -49,7 +58,7 @@ export async function middleware(request: NextRequest) {
       // Bukan admin → redirect ke halaman utama dengan pesan
       const homeUrl = new URL('/', request.url)
       homeUrl.searchParams.set('error', 'unauthorized')
-      return NextResponse.redirect(homeUrl)
+      return redirectWithCookies(homeUrl)
     }
   }
 

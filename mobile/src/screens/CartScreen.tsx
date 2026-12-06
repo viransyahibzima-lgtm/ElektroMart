@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
+import { shippingCost } from '@/lib/shipping'
 
 function formatRupiah(n: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -20,7 +21,7 @@ export default function CartScreen() {
   const { user } = useAuth()
 
   const total = totalPrice
-  const shipping = total >= 500000 ? 0 : 25000
+  const shipping = shippingCost(total)
 
   const goCheckout = () => {
     if (!user) {

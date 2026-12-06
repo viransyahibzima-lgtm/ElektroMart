@@ -52,15 +52,15 @@ export default function NotificationsPage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">
       <Link
         href="/account"
-        className="inline-flex items-center gap-2 text-gray-400 hover:text-white text-sm mb-6"
+        className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-800 text-sm mb-6"
       >
         <ArrowLeft className="w-4 h-4" /> Kembali ke Akun Saya
       </Link>
 
-      <h1 className="text-3xl font-bold text-white mb-1 flex items-center gap-2">
+      <h1 className="text-3xl font-bold text-gray-800 mb-1 flex items-center gap-2">
         <Bell className="w-7 h-7 text-brand" /> Notifikasi
       </h1>
-      <p className="text-gray-400 mb-8">Update pesananmu akan muncul di sini.</p>
+      <p className="text-gray-500 mb-8">Update pesananmu akan muncul di sini.</p>
 
       {loading ? (
         <div className="space-y-4">
@@ -74,8 +74,8 @@ export default function NotificationsPage() {
       ) : items.length === 0 ? (
         <div className="card p-12 text-center">
           <Bell className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-          <h3 className="text-white font-semibold mb-2">Belum ada notifikasi</h3>
-          <p className="text-gray-400 text-sm">
+          <h3 className="text-gray-800 font-semibold mb-2">Belum ada notifikasi</h3>
+          <p className="text-gray-500 text-sm">
             Kalau admin memproses pesananmu, kabarnya akan tampil di sini.
           </p>
         </div>
@@ -89,14 +89,14 @@ export default function NotificationsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-white font-semibold text-sm">{n.title}</h3>
+                    <h3 className="text-gray-800 font-semibold text-sm">{n.title}</h3>
                     {!n.is_read && (
                       <span className="text-[10px] font-bold text-brand bg-brand/10 rounded-full px-2 py-0.5">
                         Baru
                       </span>
                     )}
                   </div>
-                  <p className="text-gray-300 text-sm mt-1">{n.message}</p>
+                  <p className="text-gray-600 text-sm mt-1">{n.message}</p>
                   <p className="text-gray-500 text-xs mt-2">
                     {new Date(n.created_at).toLocaleString('id-ID', {
                       day: 'numeric', month: 'long', year: 'numeric',

@@ -4,7 +4,6 @@ import HeroSection from '@/components/home/HeroSection'
 import CategoriesSection from '@/components/home/CategoriesSection'
 import FlashSale from '@/components/home/FlashSale'
 import FeaturedProducts from '@/components/home/FeaturedProducts'
-import PromoSection from '@/components/home/PromoSection'
 import type { Category, Product } from '@/types/database'
 
 export default async function HomePage() {
@@ -58,11 +57,10 @@ export default async function HomePage() {
               image: settings.hero_image,
             }}
           />
+          <FlashSale products={(saleProducts as Product[]) ?? []} />
           <div className="mt-3">
             <CategoriesSection categories={(categories as Category[]) ?? []} />
           </div>
-          <PromoSection />
-          <FlashSale products={(saleProducts as Product[]) ?? []} />
           <FeaturedProducts products={(featuredProducts as Product[]) ?? []} />
 
           {/* Bottom promo banner */}

@@ -23,6 +23,9 @@ export default function EditProductPage() {
     specifications: '',
   })
   const pendingDeletes = useRef<string[]>([])
+  // Gambar yang di-upload selama sesi edit tapi belum disimpan (untuk cleanup saat cancel)
+  const uploadedThisSession = useRef<string[]>([])
+  const originalImages = useRef<string[]>([])
 
   useEffect(() => {
     const supabase = createClient()
@@ -52,15 +55,45 @@ export default function EditProductPage() {
         is_active: p.is_active,
         specifications: p.specifications ? JSON.stringify(p.specifications, null, 2) : '',
       })
+      originalImages.current = p.images ?? []
+      uploadedThisSession.current = []
       setLoading(false)
     })
   }, [id])
 
   const set = (k: string, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
 
+  // Bersihkan gambar yang di-upload tapi tidak pernah disimpan saat user pergi tanpa save
+  useEffect(() => {
+    return () => {
+      const toCleanup = uploadedThisSession.current
+      if (toCleanup.length === 0) return
+      toCleanup.forEach(url => {
+        fetch('/api/admin/delete-media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        }).catch(() => null)
+      })
+    }
+  }, [])
+
   const handleImagesChange = (next: string[]) => {
     const removed = form.images.filter(url => !next.includes(url))
     pendingDeletes.current.push(...removed)
+    // Gambar yang baru di-upload dalam sesi ini = ada di next tapi tidak di original
+    uploadedThisSession.current = next.filter(url => !originalImages.current.includes(url))
+    // Gambar baru yang langsung dihapus sebelum disimpan → hapus dari storage sekarang
+    const removedNew = removed.filter(url => !originalImages.current.includes(url))
+    if (removedNew.length > 0) {
+      removedNew.forEach(url => {
+        fetch('/api/admin/delete-media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        }).catch(() => null)
+      })
+    }
     setForm(f => ({ ...f, images: next }))
   }
 
@@ -114,6 +147,7 @@ export default function EditProductPage() {
       )
     )
     toast.success('Produk berhasil diperbarui!')
+    uploadedThisSession.current = [] // sudah disimpan, tidak perlu cleanup
     router.push('/admin/products')
     router.refresh()
   }

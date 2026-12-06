@@ -12,6 +12,7 @@ website/build/
 # Expo / mobile generated native projects and artifacts
 mobile/.expo/
 mobile/dist/
+mobile/dist-report/
 mobile/web-build/
 mobile/android/
 mobile/ios/

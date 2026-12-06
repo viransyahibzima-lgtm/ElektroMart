@@ -113,6 +113,26 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <TouchableOpacity style={styles.flashBanner} onPress={() => goToProducts()} activeOpacity={0.9}>
+        <View style={styles.flashTop}>
+          <View style={styles.flashTag}>
+            <Ionicons name="flash" size={12} color="#ee4d2d" />
+            <Text style={styles.flashTagText}>FLASH SALE</Text>
+          </View>
+          <Text style={styles.flashNote}>Hari ini saja</Text>
+        </View>
+        <Text style={styles.flashTitle}>{settings.flash_title}</Text>
+        <Text style={styles.flashSub}>
+          {settings.flash_subtitle}
+        </Text>
+        <View style={styles.flashCta}>
+          <Text style={styles.flashCtaText}>Belanja Sekarang</Text>
+          <Ionicons name="arrow-forward" size={14} color="#fff" />
+        </View>
+        <View style={styles.flashDecor1} pointerEvents="none" />
+        <View style={styles.flashDecor2} pointerEvents="none" />
+      </TouchableOpacity>
+
       <View style={styles.card}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Kategori Pilihan</Text>
@@ -135,26 +155,6 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
       </View>
-
-      <TouchableOpacity style={styles.flashBanner} onPress={() => goToProducts()} activeOpacity={0.9}>
-        <View style={styles.flashTop}>
-          <View style={styles.flashTag}>
-            <Ionicons name="flash" size={12} color="#ee4d2d" />
-            <Text style={styles.flashTagText}>FLASH SALE</Text>
-          </View>
-          <Text style={styles.flashNote}>Hari ini saja</Text>
-        </View>
-        <Text style={styles.flashTitle}>{settings.flash_title}</Text>
-        <Text style={styles.flashSub}>
-          {settings.flash_subtitle}
-        </Text>
-        <View style={styles.flashCta}>
-          <Text style={styles.flashCtaText}>Belanja Sekarang</Text>
-          <Ionicons name="arrow-forward" size={14} color="#fff" />
-        </View>
-        <View style={styles.flashDecor1} pointerEvents="none" />
-        <View style={styles.flashDecor2} pointerEvents="none" />
-      </TouchableOpacity>
 
       <View style={styles.card}>
         <View style={styles.sectionHeader}>
@@ -182,14 +182,6 @@ export default function HomeScreen() {
             contentContainerStyle={styles.grid}
           />
         )}
-      </View>
-
-      <View style={styles.promoBanner}>
-        <Ionicons name="car-outline" size={26} color="#ee4d2d" />
-        <View style={styles.promoText}>
-          <Text style={styles.promoTitle}>Gratis Ongkir!</Text>
-          <Text style={styles.promoSub}>Untuk pembelian di atas Rp 500.000</Text>
-        </View>
       </View>
 
       <View style={{ height: 16 }} />
@@ -332,17 +324,4 @@ const styles = StyleSheet.create({
   },
   grid: { padding: 0 },
   emptyText: { color: '#9ca3af', fontSize: 13, textAlign: 'center', paddingVertical: 20 },
-  promoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#fff7f4',
-    marginHorizontal: 8,
-    marginTop: 8,
-    padding: 14,
-    borderRadius: 4,
-  },
-  promoText: { flex: 1 },
-  promoTitle: { color: '#ee4d2d', fontSize: 14, fontWeight: '700', marginBottom: 2 },
-  promoSub: { color: '#666', fontSize: 12 },
 })

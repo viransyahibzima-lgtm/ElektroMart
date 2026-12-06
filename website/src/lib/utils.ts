@@ -19,9 +19,12 @@ export function discountPercent(original: number, current: number): number {
 }
 
 export function slugify(text: string): string {
-  return text
+  const slug = text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9 -]/g, '')
-    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9]+/g, '-')
     .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug || 'produk'
 }

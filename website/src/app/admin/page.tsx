@@ -10,11 +10,13 @@ export default async function AdminPage() {
     { count: productCount },
     { count: orderCount },
     { count: userCount },
+    { count: pendingCount },
     { data: recentOrders },
   ] = await Promise.all([
     supabase.from('products').select('*', { count: 'exact', head: true }),
     supabase.from('orders').select('*', { count: 'exact', head: true }),
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
+    supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase
       .from('orders')
       .select('*')
@@ -26,7 +28,7 @@ export default async function AdminPage() {
     { label: 'Total Produk', value: productCount ?? 0, icon: Package, color: 'text-brand', bg: 'bg-brand/10' },
     { label: 'Total Pesanan', value: orderCount ?? 0, icon: ShoppingCart, color: 'text-green-600', bg: 'bg-green-500/10' },
     { label: 'Total Pengguna', value: userCount ?? 0, icon: Users, color: 'text-yellow-600', bg: 'bg-yellow-500/10' },
-    { label: 'Pesanan Baru', value: recentOrders?.filter(o => o.status === 'pending').length ?? 0, icon: TrendingUp, color: 'text-purple-600', bg: 'bg-purple-500/10' },
+    { label: 'Pesanan Baru', value: pendingCount ?? 0, icon: TrendingUp, color: 'text-purple-600', bg: 'bg-purple-500/10' },
   ]
 
   return (

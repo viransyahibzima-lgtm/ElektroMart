@@ -1,9 +1,10 @@
-import React from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, Alert } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, Alert, TextInput, Modal } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
 import { useAuth } from '@/contexts/AuthContext'
+import { supabase } from '@/lib/supabase'
 import type { RootStackParamList } from '@/navigation/AppNavigator'
 
 type Nav = StackNavigationProp<RootStackParamList>
@@ -29,7 +30,32 @@ const menuItems: MenuItem[] = [
 
 export default function ProfileScreen() {
   const nav = useNavigation<Nav>()
-  const { user, profile, signOut } = useAuth()
+  const { user, profile, signOut, refreshProfile } = useAuth()
+  const [stats, setStats] = useState({ orders: 0, reviews: 0, addresses: 0 })
+  const [editNameVisible, setEditNameVisible] = useState(false)
+  const [nameInput, setNameInput] = useState('')
+  const [savingName, setSavingName] = useState(false)
+
+  useEffect(() => {
+    if (!user) {
+      setStats({ orders: 0, reviews: 0, addresses: 0 })
+      return
+    }
+    let active = true
+    Promise.all([
+      supabase.from('orders').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+      supabase.from('reviews').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+      supabase.from('user_addresses').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+    ]).then(([orders, reviews, addresses]) => {
+      if (!active) return
+      setStats({
+        orders: orders.count ?? 0,
+        reviews: reviews.count ?? 0,
+        addresses: addresses.count ?? 0,
+      })
+    })
+    return () => { active = false }
+  }, [user])
 
   const items: MenuItem[] = profile?.role === 'admin'
     ? [{ icon: 'shield-checkmark-outline', label: 'Panel Admin', route: 'AdminHome', color: '#ee4d2d' }, ...menuItems]
@@ -40,6 +66,22 @@ export default function ProfileScreen() {
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: signOut },
     ])
+  }
+
+  const handleSaveName = async () => {
+    if (!nameInput.trim()) return Alert.alert('Perhatian', 'Nama tidak boleh kosong')
+    setSavingName(true)
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: nameInput.trim(), updated_at: new Date().toISOString() })
+      .eq('id', user!.id)
+    setSavingName(false)
+    if (error) {
+      Alert.alert('Gagal', 'Nama tidak bisa disimpan')
+      return
+    }
+    setEditNameVisible(false)
+    await refreshProfile()
   }
 
   if (!user) {
@@ -61,6 +103,7 @@ export default function ProfileScreen() {
   }
 
   return (
+    <>
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
@@ -74,7 +117,16 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{profile?.full_name ?? user.email}</Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.userName}>{profile?.full_name ?? user.email}</Text>
+              <TouchableOpacity
+                onPress={() => { setNameInput(profile?.full_name ?? ''); setEditNameVisible(true) }}
+                style={styles.editNameBtn}
+                accessibilityLabel="Ubah nama"
+              >
+                <Ionicons name="create-outline" size={16} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+            </View>
             <Text style={styles.userEmail}>{user.email}</Text>
             {profile?.role === 'admin' && (
               <View style={styles.adminBadge}>
@@ -88,9 +140,9 @@ export default function ProfileScreen() {
         {/* Stats */}
         <View style={styles.stats}>
           {[
-            { label: 'Pesanan', value: '0', icon: 'bag-outline' },
-            { label: 'Ulasan', value: '0', icon: 'star-outline' },
-            { label: 'Voucher', value: '2', icon: 'pricetag-outline' },
+            { label: 'Pesanan', value: String(stats.orders), icon: 'bag-outline' },
+            { label: 'Ulasan', value: String(stats.reviews), icon: 'star-outline' },
+            { label: 'Alamat', value: String(stats.addresses), icon: 'location-outline' },
           ].map(s => (
             <View key={s.label} style={styles.statItem}>
               <Ionicons name={s.icon as 'bag-outline'} size={20} color="#ee4d2d" />
@@ -126,6 +178,40 @@ export default function ProfileScreen() {
 
       <View style={{ height: 40 }} />
     </ScrollView>
+
+    {/* Modal ubah nama */}
+    <Modal visible={editNameVisible} transparent animationType="fade" onRequestClose={() => !savingName && setEditNameVisible(false)}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>Ubah Nama</Text>
+          <TextInput
+            style={styles.modalInput}
+            value={nameInput}
+            onChangeText={setNameInput}
+            placeholder="Nama lengkap"
+            placeholderTextColor="#9ca3af"
+            autoFocus
+          />
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              onPress={() => setEditNameVisible(false)}
+              disabled={savingName}
+            >
+              <Text style={styles.modalCancelText}>Batal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalSaveBtn, savingName && { opacity: 0.6 }]}
+              onPress={handleSaveName}
+              disabled={savingName}
+            >
+              <Text style={styles.modalSaveText}>{savingName ? 'Menyimpan...' : 'Simpan'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  </>
   )
 }
 
@@ -160,4 +246,15 @@ const styles = StyleSheet.create({
   menuLabel: { color: '#374151', fontSize: 14, fontWeight: '500' },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff', paddingVertical: 16, marginHorizontal: 0 },
   logoutText: { color: '#ef4444', fontWeight: '700', fontSize: 14 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  editNameBtn: { padding: 2 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 32 },
+  modalCard: { backgroundColor: '#fff', borderRadius: 12, padding: 20, gap: 12 },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#111', marginBottom: 4 },
+  modalInput: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#111', backgroundColor: '#f9fafb' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  modalCancelBtn: { flex: 1, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  modalCancelText: { color: '#6b7280', fontWeight: '600', fontSize: 14 },
+  modalSaveBtn: { flex: 1, backgroundColor: '#ee4d2d', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  modalSaveText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 })

@@ -35,6 +35,15 @@ const CITY_HINTS: [string, string][] = [
     .map(c => [c, 'DI Yogyakarta'] as [string, string]),
 ]
 
+// Aturan ongkir harus sama dengan fungsi create_order() di database.
+export const FREE_SHIPPING_MIN = 500000
+export const FLAT_SHIPPING_COST = 25000
+
+export function shippingCost(subtotal: number): number {
+  if (subtotal <= 0 || subtotal >= FREE_SHIPPING_MIN) return 0
+  return FLAT_SHIPPING_COST
+}
+
 const SAME_ISLAND_PROVINCES = ['Jawa Tengah', 'Jawa Barat', 'DKI Jakarta', 'Banten', 'DI Yogyakarta']
 
 export function guessProvince(city: string): string {
@@ -47,7 +56,7 @@ export function guessProvince(city: string): string {
 export function estimateDelivery(province: string | null, city: string): string {
   const c = city.toLowerCase()
   if (c.includes('bojonegoro')) return '1 - 2 hari'
-  const p = province ?? guessProvince(city)
+  const p = province || guessProvince(city)
   if (p === 'Jawa Timur') return '2 - 3 hari'
   if (SAME_ISLAND_PROVINCES.includes(p)) return '3 - 4 hari'
   return '3 - 5 hari'

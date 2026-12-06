@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import ImageUploader from '@/components/admin/ImageUploader'
+import { slugify } from '@/lib/utils'
 
 export default function NewProductPage() {
   const router = useRouter()
@@ -34,9 +35,8 @@ export default function NewProductPage() {
     let specs = {}
     try { specs = form.specifications ? JSON.parse(form.specifications) : {} } catch {}
 
-    const { error } = await supabase.from('products').insert({
-      name: form.name,
-      slug: form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    const payload = {
+      name: form.name.trim(),
       description: form.description,
       price: parseFloat(form.price),
       original_price: form.original_price ? parseFloat(form.original_price) : null,
@@ -47,7 +47,16 @@ export default function NewProductPage() {
       is_featured: form.is_featured,
       is_active: form.is_active,
       specifications: specs,
-    })
+    }
+
+    const slug = slugify(form.name)
+    let { error } = await supabase.from('products').insert({ ...payload, slug })
+
+    // Nama produk bisa sama -> slug unik perlu suffix.
+    if (error?.code === '23505') {
+      const uniqueSlug = `${slug}-${Date.now().toString(36).slice(-4)}`
+      ;({ error } = await supabase.from('products').insert({ ...payload, slug: uniqueSlug }))
+    }
 
     if (error) {
       toast.error(error.message)

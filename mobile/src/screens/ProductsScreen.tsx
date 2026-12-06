@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -37,11 +37,7 @@ export default function ProductsScreen() {
     setSelectedCat(route.params?.category ?? null)
   }, [route.params?.search, route.params?.category])
 
-  useEffect(() => {
-    fetchProducts()
-  }, [search, selectedCat])
-
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true)
     let q = supabase.from('products').select('*, category:categories(*)').eq('is_active', true)
     if (search) q = q.ilike('name', `%${search}%`)
@@ -49,7 +45,11 @@ export default function ProductsScreen() {
     const { data } = await q.order('created_at', { ascending: false }).limit(20)
     setProducts(data ?? [])
     setLoading(false)
-  }
+  }, [search, selectedCat])
+
+  useEffect(() => {
+    fetchProducts()
+  }, [fetchProducts])
 
   return (
     <View style={styles.container}>

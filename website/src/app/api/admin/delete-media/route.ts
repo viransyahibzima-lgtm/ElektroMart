@@ -20,15 +20,26 @@ export async function POST(req: NextRequest) {
 
   // URL lama (mis. Unsplash) bukan milik kita, tidak ada file untuk dihapus.
   const idx = url.indexOf(MARKER)
-  if (idx < 0) return NextResponse.json({ ok: true })
-
-  const rel = url.slice(idx + MARKER.length)
-  if (!/^[A-Za-z0-9/_.-]+$/.test(rel) || rel.includes('..')) {
-    return NextResponse.json({ error: 'Path tidak valid' }, { status: 400 })
+  if (idx >= 0) {
+    const rel = url.slice(idx + MARKER.length)
+    if (!/^[A-Za-z0-9/_.-]+$/.test(rel) || rel.includes('..')) {
+      return NextResponse.json({ error: 'Path tidak valid' }, { status: 400 })
+    }
+    await auth.admin.storage.from('products').remove([rel])
+    await unlink(path.join(process.cwd(), 'public', 'uploads', rel)).catch(() => {})
+    return NextResponse.json({ ok: true })
   }
 
-  await auth.admin.storage.from('products').remove([rel])
-  await unlink(path.join(process.cwd(), 'public', 'uploads', rel)).catch(() => {})
+  // Dukungan URL lokal lama: /uploads/products/xxx.png
+  if (url.startsWith('/uploads/')) {
+    const rel = url.replace(/^\/uploads\//, '')
+    if (!/^[A-Za-z0-9/_.-]+$/.test(rel) || rel.includes('..')) {
+      return NextResponse.json({ error: 'Path tidak valid' }, { status: 400 })
+    }
+    await auth.admin.storage.from('products').remove([rel]).catch(() => {})
+    await unlink(path.join(process.cwd(), 'public', 'uploads', rel)).catch(() => {})
+    return NextResponse.json({ ok: true })
+  }
 
   return NextResponse.json({ ok: true })
 }

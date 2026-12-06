@@ -167,6 +167,11 @@ export default function AddressesScreen() {
 
   const setDefault = async (item: UserAddress) => {
     if (!user) return
+    // Reset semua dulu, lalu set satu yang dipilih agar tidak ada dua alamat utama
+    await supabase
+      .from('user_addresses')
+      .update({ is_default: false })
+      .eq('user_id', user.id)
     const { error } = await supabase
       .from('user_addresses')
       .update({ is_default: true })

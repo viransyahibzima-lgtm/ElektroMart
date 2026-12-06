@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react'
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native'
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Modal, TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { StackNavigationProp } from '@react-navigation/stack'
@@ -25,16 +25,38 @@ function formatRupiah(n: number) {
 
 export default function AdminPanelScreen() {
   const nav = useNavigation<Nav>()
-  const { signOut } = useAuth()
+  const { signOut, profile, refreshProfile } = useAuth()
   const [stats, setStats] = useState({ products: 0, orders: 0, users: 0, pending: 0 })
   const [recent, setRecent] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [editNameVisible, setEditNameVisible] = useState(false)
+  const [nameInput, setNameInput] = useState('')
+  const [savingName, setSavingName] = useState(false)
 
   const handleLogout = () => {
     Alert.alert('Keluar', 'Yakin ingin keluar dari panel admin?', [
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: () => { signOut() } },
     ])
+  }
+
+  const handleSaveName = async () => {
+    if (!nameInput.trim()) return Alert.alert('Perhatian', 'Nama tidak boleh kosong')
+    setSavingName(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setSavingName(false); return }
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: nameInput.trim(), updated_at: new Date().toISOString() })
+      .eq('id', user.id)
+    setSavingName(false)
+    if (error) {
+      Alert.alert('Gagal', 'Nama tidak bisa disimpan')
+      return
+    }
+    setEditNameVisible(false)
+    await refreshProfile()
+    Alert.alert('Berhasil', 'Nama admin berhasil diubah')
   }
 
   const load = useCallback(async () => {
@@ -85,11 +107,21 @@ export default function AdminPanelScreen() {
   }
 
   return (
+    <>
     <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.topRow}>
         <View>
           <Text style={styles.pageTitle}>Ringkasan Toko</Text>
-          <Text style={styles.pageSub}>Kelola ElektroMart</Text>
+          <View style={styles.adminNameRow}>
+            <Text style={styles.pageSub}>{profile?.full_name ?? 'Admin'}</Text>
+            <TouchableOpacity
+              onPress={() => { setNameInput(profile?.full_name ?? ''); setEditNameVisible(true) }}
+              style={styles.editNameBtn}
+              accessibilityLabel="Ubah nama admin"
+            >
+              <Ionicons name="create-outline" size={14} color="#ee4d2d" />
+            </TouchableOpacity>
+          </View>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
           <Ionicons name="log-out-outline" size={14} color="#ef4444" />
@@ -157,6 +189,40 @@ export default function AdminPanelScreen() {
         })
       )}
     </ScrollView>
+
+    {/* Modal ubah nama admin */}
+    <Modal visible={editNameVisible} transparent animationType="fade" onRequestClose={() => !savingName && setEditNameVisible(false)}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>Ubah Nama Admin</Text>
+          <TextInput
+            style={styles.modalInput}
+            value={nameInput}
+            onChangeText={setNameInput}
+            placeholder="Nama lengkap"
+            placeholderTextColor="#9ca3af"
+            autoFocus
+          />
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              onPress={() => setEditNameVisible(false)}
+              disabled={savingName}
+            >
+              <Text style={styles.modalCancelText}>Batal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalSaveBtn, savingName && { opacity: 0.6 }]}
+              onPress={handleSaveName}
+              disabled={savingName}
+            >
+              <Text style={styles.modalSaveText}>{savingName ? 'Menyimpan...' : 'Simpan'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  </>
   )
 }
 
@@ -190,4 +256,15 @@ const styles = StyleSheet.create({
   orderTotal: { fontSize: 13, fontWeight: '800', color: '#ee4d2d' },
   statusChip: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 2 },
   statusText: { fontSize: 10, fontWeight: '700' },
+  adminNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  editNameBtn: { padding: 2 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 32 },
+  modalCard: { backgroundColor: '#fff', borderRadius: 12, padding: 20, gap: 12 },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#111' },
+  modalInput: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#111', backgroundColor: '#f9fafb' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  modalCancelBtn: { flex: 1, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  modalCancelText: { color: '#6b7280', fontWeight: '600', fontSize: 14 },
+  modalSaveBtn: { flex: 1, backgroundColor: '#ee4d2d', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  modalSaveText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 })

@@ -26,7 +26,9 @@ if (-not (Test-Path $adbExe)) {
     Download-File 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' (Join-Path $toolsRoot 'platform-tools.zip')
     Expand-Archive -Path (Join-Path $toolsRoot 'platform-tools.zip') -DestinationPath $toolsRoot -Force
 }
-& $adbExe version | Select-Object -First 2
+$prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+& $adbExe version 2>&1 | Select-Object -First 2
+$ErrorActionPreference = $prevEAP
 
 # 2. JDK 17 (portable, tidak perlu hak admin)
 Write-Step 'Memeriksa JDK 17'
@@ -36,7 +38,9 @@ if (-not (Test-Path (Join-Path $jdkDir 'bin\java.exe'))) {
     $extracted = Get-ChildItem -Directory -Path $toolsRoot -Filter 'jdk-17*' | Sort-Object Name | Select-Object -Last 1
     Move-Item -Path $extracted.FullName -Destination $jdkDir -Force
 }
+$prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 & (Join-Path $jdkDir 'bin\java.exe') -version 2>&1 | Select-Object -First 1
+$ErrorActionPreference = $prevEAP
 
 # 3. Android command-line tools
 Write-Step 'Memeriksa Android SDK command-line tools'
