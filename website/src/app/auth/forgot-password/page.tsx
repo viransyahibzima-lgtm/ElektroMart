@@ -43,7 +43,10 @@ function ForgotPasswordForm() {
 
     setLoading(true)
     const supabase = createClient()
-    const { error } = await supabase.auth.resetPasswordForEmail(normalized)
+    const { error } = await supabase.auth.signInWithOtp({
+      email: normalized,
+      options: { shouldCreateUser: false },
+    })
     setLoading(false)
 
     if (error) {
@@ -87,7 +90,7 @@ function ForgotPasswordForm() {
     const { data, error } = await supabase.auth.verifyOtp({
       email: normalized,
       token,
-      type: 'recovery',
+      type: 'email',
     })
 
     if (error) {

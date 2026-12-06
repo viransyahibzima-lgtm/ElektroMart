@@ -4,10 +4,27 @@ import { Mail, Phone, MapPin, Instagram, Twitter, Facebook, Youtube, Download } 
 
 const APK_GITHUB_URL = 'https://github.com/viransyahibzima-lgtm/ElektroMart/releases/latest/download/ElektroMart-release.apk'
 
-const links = {
-  'Tentang ElektroMart': ['Tentang Kami', 'Karier', 'Blog', 'ElektroMart Poin', 'Kebijakan Privasi'],
-  'Layanan Pelanggan': ['Pusat Bantuan', 'Cara Belanja', 'Pengembalian', 'Kebijakan Garansi', 'Hubungi Kami'],
-  'Ikuti Kami': ['Facebook', 'Instagram', 'TikTok', 'YouTube'],
+const links: Record<string, { label: string; href: string }[]> = {
+  'Tentang ElektroMart': [
+    { label: 'Tentang Kami', href: '/tentang-kami' },
+    { label: 'Karier', href: '/karier' },
+    { label: 'Blog', href: '/blog' },
+    { label: 'ElektroMart Poin', href: '/elektromart-poin' },
+    { label: 'Kebijakan Privasi', href: '/kebijakan-privasi' },
+  ],
+  'Layanan Pelanggan': [
+    { label: 'Pusat Bantuan', href: '/pusat-bantuan' },
+    { label: 'Cara Belanja', href: '/cara-belanja' },
+    { label: 'Pengembalian', href: '/pengembalian' },
+    { label: 'Kebijakan Garansi', href: '/kebijakan-garansi' },
+    { label: 'Hubungi Kami', href: '/hubungi-kami' },
+  ],
+  'Ikuti Kami': [
+    { label: 'Facebook', href: '#' },
+    { label: 'Instagram', href: '#' },
+    { label: 'TikTok', href: '#' },
+    { label: 'YouTube', href: '#' },
+  ],
 }
 
 export default function Footer() {
@@ -21,8 +38,8 @@ export default function Footer() {
               <h4 className="font-bold text-gray-800 text-sm mb-4 uppercase">{title}</h4>
               <ul className="space-y-2">
                 {items.map(item => (
-                  <li key={item}>
-                    <a href="#" className="text-gray-500 text-xs hover:text-brand transition-colors">{item}</a>
+                  <li key={item.label}>
+                    <Link href={item.href} className="text-gray-500 text-xs hover:text-brand transition-colors">{item.label}</Link>
                   </li>
                 ))}
               </ul>
