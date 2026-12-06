@@ -265,9 +265,6 @@ function ForgotPasswordForm() {
           </div>
         </div>
 
-        <p className="text-xs text-gray-400 mt-4 text-center">
-          Catatan: email OTP/reset dikirim lewat Supabase. Pastikan template email Supabase menampilkan kode OTP (<code>{'{{ .Token }}'}</code>).
-        </p>
       </div>
     </div>
   )
