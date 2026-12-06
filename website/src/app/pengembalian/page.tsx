@@ -46,7 +46,7 @@ export default function PengembalianPage() {
           <ol className="list-decimal pl-5 space-y-1">
             <li>Masuk ke akun ElektroMart kamu.</li>
             <li>Buka Pesanan Saya dan pilih pesanan yang bermasalah.</li>
-            <li>Klik "Ajukan Keluhan" dan isi formulir pengembalian.</li>
+            <li>Klik &ldquo;Ajukan Keluhan&rdquo; dan isi formulir pengembalian.</li>
             <li>Unggah foto/video bukti.</li>
             <li>Tim kami akan merespons dalam 1×24 jam kerja.</li>
           </ol>
