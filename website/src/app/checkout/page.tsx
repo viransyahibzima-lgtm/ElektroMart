@@ -15,11 +15,11 @@ import toast from 'react-hot-toast'
 import type { UserAddress } from '@/types/database'
 
 const PAYMENT_METHODS = [
-  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '🧡' },
-  { id: 'gopay', label: 'GoPay', desc: 'Bayar dengan saldo GoPay', icon: '💙' },
-  { id: 'ovo', label: 'OVO', desc: 'Bayar dengan saldo OVO', icon: '💜' },
-  { id: 'transfer_bank', label: 'Transfer Bank', desc: 'BCA / BNI / Mandiri / BRI', icon: '🏦' },
-  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '📦' },
+  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '??' },
+  { id: 'gopay', label: 'GoPay', desc: 'Bayar dengan saldo GoPay', icon: '??' },
+  { id: 'ovo', label: 'OVO', desc: 'Bayar dengan saldo OVO', icon: '??' },
+  { id: 'transfer_bank', label: 'Transfer Bank', desc: 'BCA / BNI / Mandiri / BRI', icon: '??' },
+  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '??' },
 ]
 
 const LABELS = ['Rumah', 'Kantor', 'Lainnya']
@@ -51,7 +51,8 @@ function CheckoutContent() {
   const [done, setDone] = useState(false)
   const searchParams = useSearchParams()
   const buyNowId = searchParams.get('buyNow')
-  const buyNowQty = Math.max(1, Number(searchParams.get('qty') || '1'))
+  const rawBuyNowQty = Number(searchParams.get('qty') || '1')
+  const buyNowQty = Number.isFinite(rawBuyNowQty) && rawBuyNowQty > 0 ? Math.floor(rawBuyNowQty) : 1
   const [buyNowProduct, setBuyNowProduct] = useState<import('@/types/database').Product | null>(null)
   const [buyNowLoading, setBuyNowLoading] = useState(!!buyNowId)
 
@@ -77,7 +78,7 @@ function CheckoutContent() {
     ;(async () => {
       setBuyNowLoading(true)
       const supabase = createClient()
-      const { data } = await supabase.from('products').select('*').eq('id', buyNowId).single()
+      const { data } = await supabase.from('products').select('*').eq('id', buyNowId).eq('is_active', true).maybeSingle()
       if (!cancelled) {
         setBuyNowProduct((data as import('@/types/database').Product | null) ?? null)
         setBuyNowLoading(false)
@@ -96,11 +97,11 @@ function CheckoutContent() {
 
   const cartSelectedItems = items.filter(i => !effectiveUnselected.includes(i.product_id))
   const selectedItems = buyNowId
-    ? (buyNowProduct ? [{
+    ? (buyNowProduct && buyNowProduct.stock > 0 ? [{
         id: `buy-now-${buyNowProduct.id}`,
         user_id: user?.id ?? '',
         product_id: buyNowProduct.id,
-        quantity: Math.min(buyNowQty, Math.max(1, buyNowProduct.stock || buyNowQty)),
+        quantity: Math.min(Math.max(1, buyNowQty), buyNowProduct.stock),
         created_at: '',
         updated_at: '',
         product: buyNowProduct,
@@ -285,6 +286,17 @@ function CheckoutContent() {
         <h1 className="text-xl font-bold text-gray-800 mb-2">Produk tidak ditemukan</h1>
         <p className="text-gray-500 text-sm mb-6">Produk yang ingin dibeli tidak tersedia.</p>
         <Link href="/products" className="btn-primary inline-block">Kembali Belanja</Link>
+      </div>
+    )
+  }
+
+  if (buyNowId && buyNowProduct && buyNowProduct.stock <= 0) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 pt-24 pb-16 text-center">
+        <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+        <h1 className="text-xl font-bold text-gray-800 mb-2">Stok produk habis</h1>
+        <p className="text-gray-500 text-sm mb-6">Produk ini sedang tidak tersedia untuk dibeli.</p>
+        <Link href={`/products/${buyNowProduct.slug}`} className="btn-primary inline-block">Lihat Produk</Link>
       </div>
     )
   }

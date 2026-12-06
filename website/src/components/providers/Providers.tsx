@@ -28,6 +28,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           setUser(session.user)
           await fetchProfile()
           await mergeGuestCart(session.user.id)
+        } else if (event === 'TOKEN_REFRESHED' && session?.user) {
+          // Hanya perbarui user tanpa merge ulang — merge sudah dilakukan saat SIGNED_IN
+          setUser(session.user)
         } else if (event === 'SIGNED_OUT') {
           setUser(null)
         }
@@ -38,16 +41,17 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   }, [setUser, fetchProfile, loadCart, mergeGuestCart])
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
       {children}
       <Toaster
         position="top-right"
         toastOptions={{
           style: {
-            background: '#13131a',
-            color: '#fff',
-            border: '1px solid #1e1e2e',
+            background: '#ffffff',
+            color: '#111827',
+            border: '1px solid #e5e7eb',
           },
+          success: { iconTheme: { primary: '#ee4d2d', secondary: '#fff' } },
         }}
       />
     </ThemeProvider>

@@ -4,15 +4,21 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { ShoppingCart, Search, User, Menu, X, Bell, ChevronDown, MapPin, LogOut, Package, Settings } from 'lucide-react'
+import { ShoppingCart, Search, User, Menu, X, Bell, MapPin, LogOut, Package, Settings } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
 import { createClient } from '@/lib/supabase/client'
-import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
 
-const categories = ['Smartphone', 'Laptop', 'Audio', 'Smart Watch', 'Aksesori']
+type NavCategory = { name: string; slug: string }
+const fallbackCategories: NavCategory[] = [
+  { name: 'Smartphone', slug: 'smartphones' },
+  { name: 'Laptop', slug: 'laptops' },
+  { name: 'Audio', slug: 'audio' },
+  { name: 'Smart Watch', slug: 'smart-watches' },
+  { name: 'Aksesori', slug: 'accessories' },
+]
 
 export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState('')
@@ -21,6 +27,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [unread, setUnread] = useState(0)
   const [mounted, setMounted] = useState(false)
+  const [categories, setCategories] = useState<NavCategory[]>(fallbackCategories)
   const router = useRouter()
   const { user, profile, signOut } = useAuthStore()
   const totalItems = useCartStore(s => s.totalItems())
@@ -37,6 +44,17 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    const supabase = createClient()
+    supabase
+      .from('categories')
+      .select('name, slug')
+      .order('name')
+      .then(({ data }) => {
+        if (data && data.length > 0) setCategories(data as NavCategory[])
+      })
+  }, [])
+
   // Sinkron berkala: badge notifikasi + isi keranjang dari akun yang sama
   useEffect(() => {
     if (!user) {
@@ -45,17 +63,25 @@ export default function Navbar() {
     }
     const supabase = createClient()
     const refresh = () => {
+      if (document.visibilityState !== 'visible') return
       supabase
         .from('notifications')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_read', false)
         .then(({ count }) => setUnread(count ?? 0))
-      loadCart(user.id)
+      loadCart(user.id, { silent: true })
     }
     refresh()
-    const t = setInterval(refresh, 20000)
-    return () => clearInterval(t)
+    const onFocus = () => refresh()
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    const t = setInterval(refresh, 30000)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
   }, [user, loadCart])
 
   const handleSearch = (e: React.FormEvent) => {
@@ -225,11 +251,11 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-6 pb-2 text-xs text-white/90">
             {categories.map(cat => (
               <Link
-                key={cat}
-                href={`/products?category=${cat.toLowerCase().replace(' ', '-')}`}
+                key={cat.slug}
+                href={`/products?category=${cat.slug}`}
                 className="hover:text-white transition-colors whitespace-nowrap"
               >
-                {cat}
+                {cat.name}
               </Link>
             ))}
           </div>
@@ -248,12 +274,12 @@ export default function Navbar() {
             <div className="px-4 py-3 space-y-1">
               {categories.map(cat => (
                 <Link
-                  key={cat}
-                  href={`/products?category=${cat.toLowerCase().replace(' ', '-')}`}
+                  key={cat.slug}
+                  href={`/products?category=${cat.slug}`}
                   className="block py-2 text-sm text-gray-700 hover:text-brand border-b border-gray-100"
                   onClick={() => setMobileOpen(false)}
                 >
-                  {cat}
+                  {cat.name}
                 </Link>
               ))}
             </div>

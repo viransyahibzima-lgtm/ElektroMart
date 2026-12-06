@@ -1,10 +1,9 @@
 import React from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { Image } from 'expo-image'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useCart } from '@/contexts/CartContext'
-import { useAuth } from '@/contexts/AuthContext'
 import type { Product } from '@/types/database'
 
 function formatRupiah(amount: number) {
@@ -22,17 +21,7 @@ interface Props {
 
 export default function ProductCard({ product, onPress }: Props) {
   const { addItem } = useCart()
-  const { user } = useAuth()
   const nav = useNavigation<any>()
-
-  const requireLogin = () => {
-    if (user) return true
-    Alert.alert('Login Diperlukan', 'Masuk atau daftar dulu untuk menambahkan produk ke keranjang.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Masuk', onPress: () => nav.navigate('Login') },
-    ])
-    return false
-  }
 
   const handleBuyNow = () => {
     if (product.stock <= 0) return

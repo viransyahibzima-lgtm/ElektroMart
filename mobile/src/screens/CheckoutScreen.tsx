@@ -21,11 +21,11 @@ function formatRupiah(n: number) {
 }
 
 const paymentMethods = [
-  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '🟠' },
-  { id: 'gopay', label: 'GoPay', desc: 'Bayar dengan saldo GoPay', icon: '💙' },
-  { id: 'ovo', label: 'OVO', desc: 'Bayar dengan saldo OVO', icon: '💜' },
-  { id: 'transfer_bank', label: 'Transfer Bank', desc: 'BCA / BNI / Mandiri / BRI', icon: '🏦' },
-  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '🏠' },
+  { id: 'shopeepay', label: 'ShopeePay', desc: 'Bayar dengan saldo ShopeePay', icon: '??' },
+  { id: 'gopay', label: 'GoPay', desc: 'Bayar dengan saldo GoPay', icon: '??' },
+  { id: 'ovo', label: 'OVO', desc: 'Bayar dengan saldo OVO', icon: '??' },
+  { id: 'transfer_bank', label: 'Transfer Bank', desc: 'BCA / BNI / Mandiri / BRI', icon: '??' },
+  { id: 'cod', label: 'Bayar di Tempat (COD)', desc: 'Bayar saat barang diterima', icon: '??' },
 ]
 
 const LABELS = ['Rumah', 'Kantor', 'Lainnya']
@@ -47,6 +47,9 @@ export default function CheckoutScreen() {
   const buyNow = route.params?.buyNow as { id: string; name: string; price: number; image: string; stock: number; qty: number } | undefined
   const { items, removeItem } = useCart()
   const { user } = useAuth()
+  const buyNowQty = Number.isFinite(Number(buyNow?.qty)) && Number(buyNow?.qty) > 0 ? Math.floor(Number(buyNow?.qty)) : 1
+  const buyNowStock = Number.isFinite(Number(buyNow?.stock)) && Number(buyNow?.stock) >= 0 ? Math.floor(Number(buyNow?.stock)) : 0
+  const buyNowValid = !!buyNow && buyNowStock > 0
 
   const [loading, setLoading] = useState(false)
   const [addresses, setAddresses] = useState<UserAddress[]>([])
@@ -65,7 +68,7 @@ export default function CheckoutScreen() {
   const [unselected, setUnselected] = useState<string[]>([])
   const cartSelectedItems = items.filter(i => !unselected.includes(i.product_id))
   const selectedItems = buyNow
-    ? [{ id: `buy-now-${buyNow.id}`, user_id: user?.id ?? '', product_id: buyNow.id, quantity: Math.min(buyNow.qty || 1, Math.max(1, buyNow.stock || buyNow.qty || 1)), created_at: '', updated_at: '', product: { id: buyNow.id, category_id: '', name: buyNow.name, slug: '', description: '', price: buyNow.price, original_price: null, stock: buyNow.stock, images: [buyNow.image], specifications: {}, brand: '', sku: null, is_featured: false, is_active: true, rating: 0, review_count: 0, created_at: '', updated_at: '' } as any }]
+    ? (buyNowValid ? [{ id: `buy-now-${buyNow.id}`, user_id: user?.id ?? '', product_id: buyNow.id, quantity: Math.min(buyNowQty, buyNowStock), created_at: '', updated_at: '', product: { id: buyNow.id, category_id: '', name: buyNow.name, slug: '', description: '', price: buyNow.price, original_price: null, stock: buyNowStock, images: [buyNow.image], specifications: {}, brand: '', sku: null, is_featured: false, is_active: true, rating: 0, review_count: 0, created_at: '', updated_at: '' } as any }] : [])
     : cartSelectedItems
   const allSelected = unselected.length === 0
   const total = selectedItems.reduce((s, i) => s + i.product.price * i.quantity, 0)
@@ -204,6 +207,19 @@ export default function CheckoutScreen() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (buyNow && !buyNowValid) {
+    return (
+      <View style={styles.emptyWrap}>
+        <Ionicons name="alert-circle-outline" size={60} color="#d1d5db" />
+        <Text style={styles.emptyTitle}>Produk tidak bisa dibeli</Text>
+        <Text style={styles.emptySub}>Produk tidak tersedia atau stok habis.</Text>
+        <TouchableOpacity style={styles.emptyBtn} onPress={() => nav.navigate('Tabs', { screen: 'Products' })}>
+          <Text style={styles.emptyBtnText}>Kembali Belanja</Text>
+        </TouchableOpacity>
+      </View>
+    )
   }
 
   if (!buyNow && items.length === 0) {

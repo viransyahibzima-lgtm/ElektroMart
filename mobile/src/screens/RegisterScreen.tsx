@@ -24,13 +24,23 @@ export default function RegisterScreen() {
     setLoading(true)
     try {
       const result = await signUp(normalizedEmail, password, normalizedName)
-      const message =
-        result === 'existing'
-          ? 'Email ini sudah terdaftar. Silakan masuk atau gunakan "Lupa password".'
-          : result === 'session-created'
-            ? 'Akun berhasil dibuat. Kamu bisa langsung masuk.'
-            : 'Akun berhasil dibuat. Silakan cek email untuk konfirmasi.'
-      Alert.alert(result === 'existing' ? 'Info' : 'Berhasil', message, [
+      if (result === 'confirmation-email') {
+        Alert.alert('Cek Email Kamu', 'Akun berhasil dibuat. Silakan cek email untuk konfirmasi, lalu masuk.', [
+          { text: 'OK', onPress: () => nav.navigate('Login') }
+        ])
+        return
+      }
+      if (result === 'session-created') {
+        Alert.alert('Akun berhasil dibuat', 'Kamu sudah masuk otomatis.')
+        return
+      }
+      if (result === 'account-created') {
+        Alert.alert('Akun berhasil dibuat', 'Akun kamu sudah dibuat. Silakan masuk dengan email dan password kamu.', [
+          { text: 'OK', onPress: () => nav.navigate('Login') }
+        ])
+        return
+      }
+      Alert.alert('Akun sudah terdaftar', 'Email ini sudah terdaftar. Silakan masuk atau gunakan "Lupa password".', [
         { text: 'OK', onPress: () => nav.navigate('Login') }
       ])
     } catch (err: unknown) {

@@ -2,32 +2,37 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { Trash2, ShoppingBag, ArrowRight, Minus, Plus, Tag, CheckSquare, Square } from 'lucide-react'
+import { Trash2, ShoppingBag, Minus, Plus, Tag, CheckSquare, Square } from 'lucide-react'
 import { useState } from 'react'
 import { useCartStore } from '@/stores/cartStore'
 import { formatRupiah } from '@/lib/utils'
 import { mediaSrc } from '@/lib/media'
+import { FREE_SHIPPING_MIN, shippingCost } from '@/lib/shipping'
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, totalItems, totalPrice } = useCartStore()
-  const [selected, setSelected] = useState<Set<string>>(new Set(items.map(i => i.product_id)))
+  // Model seleksi "unselected" agar item baru otomatis tercentang dan sinkron dengan keranjang.
+  const [unselected, setUnselected] = useState<string[]>([])
 
   const total = totalPrice()
   const count = totalItems()
-  const selectedItems = items.filter(i => selected.has(i.product_id))
+  const effectiveUnselected = unselected.filter(id => items.some(i => i.product_id === id))
+  const selectedItems = items.filter(i => !effectiveUnselected.includes(i.product_id))
   const selectedTotal = selectedItems.reduce((s, i) => s + i.product.price * i.quantity, 0)
-  const shipping = selectedTotal >= 500000 ? 0 : 25000
+  const shipping = shippingCost(selectedTotal)
+  const allSelected = effectiveUnselected.length === 0
+  const selectedCount = selectedItems.reduce((s, i) => s + i.quantity, 0)
 
-  const toggleSelect = (id: string) => {
-    const next = new Set(selected)
-    next.has(id) ? next.delete(id) : next.add(id)
-    setSelected(next)
-  }
+  const toggleSelect = (id: string) =>
+    setUnselected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
 
-  const toggleAll = () => {
-    if (selected.size === items.length) setSelected(new Set())
-    else setSelected(new Set(items.map(i => i.product_id)))
-  }
+  const toggleAll = () =>
+    setUnselected(allSelected ? items.map(i => i.product_id) : [])
+
+  const checkoutHref = (() => {
+    const ids = selectedItems.map(i => i.product_id)
+    return ids.length > 0 ? `/checkout?selected=${ids.join(',')}` : '/cart'
+  })()
 
   if (count === 0) {
     return (
@@ -49,15 +54,19 @@ export default function CartPage() {
         <div className="lg:col-span-2 space-y-2">
           {/* Select all */}
           <div className="bg-white rounded-sm border border-gray-100 px-4 py-3 flex items-center gap-3">
-            <button onClick={toggleAll}>
-              {selected.size === items.length
+            <button onClick={toggleAll} aria-label="Pilih semua">
+              {allSelected
                 ? <CheckSquare className="w-5 h-5 text-brand" />
                 : <Square className="w-5 h-5 text-gray-400" />}
             </button>
             <span className="text-sm text-gray-600 font-medium">Pilih Semua ({items.length})</span>
-            {selected.size > 0 && (
+            {selectedItems.length > 0 && (
               <button
-                onClick={() => { selected.forEach(id => removeItem(id)); setSelected(new Set()) }}
+                onClick={async () => {
+                  const ids = selectedItems.map(i => i.product_id)
+                  await Promise.all(ids.map(id => removeItem(id)))
+                  setUnselected(prev => prev.filter(id => !ids.includes(id)))
+                }}
                 className="ml-auto text-xs text-gray-400 hover:text-red-500 flex items-center gap-1"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Hapus Dipilih
@@ -70,8 +79,8 @@ export default function CartPage() {
             <div key={item.product_id} className="bg-white rounded-sm border border-gray-100 px-4 py-4">
               <div className="flex gap-3">
                 {/* Checkbox */}
-                <button onClick={() => toggleSelect(item.product_id)} className="flex-shrink-0 mt-1">
-                  {selected.has(item.product_id)
+                <button onClick={() => toggleSelect(item.product_id)} className="flex-shrink-0 mt-1" aria-label="Pilih item">
+                  {!effectiveUnselected.includes(item.product_id)
                     ? <CheckSquare className="w-5 h-5 text-brand" />
                     : <Square className="w-5 h-5 text-gray-400" />}
                 </button>
@@ -104,13 +113,16 @@ export default function CartPage() {
                       <button
                         onClick={() => updateQuantity(item.product_id, item.quantity - 1)}
                         className="w-7 h-7 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors"
+                        aria-label="Kurangi"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span className="w-8 text-center text-sm font-medium text-gray-700">{item.quantity}</span>
                       <button
                         onClick={() => updateQuantity(item.product_id, item.quantity + 1)}
-                        className="w-7 h-7 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors"
+                        disabled={item.quantity >= item.product.stock}
+                        className="w-7 h-7 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Tambah"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -120,8 +132,9 @@ export default function CartPage() {
 
                 {/* Delete */}
                 <button
-                  onClick={() => { removeItem(item.product_id); setSelected(s => { const n = new Set(s); n.delete(item.product_id); return n }) }}
+                  onClick={() => { removeItem(item.product_id); setUnselected(s => s.filter(x => x !== item.product_id)) }}
                   className="text-gray-300 hover:text-red-400 transition-colors flex-shrink-0 self-start"
+                  aria-label="Hapus"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -142,16 +155,9 @@ export default function CartPage() {
               Ringkasan Belanja
             </h2>
 
-            {/* Voucher */}
-            <div className="flex items-center gap-2 mb-4 py-3 border-b border-dashed border-gray-200">
-              <Tag className="w-4 h-4 text-brand" />
-              <span className="text-sm text-brand font-medium">Gunakan Voucher</span>
-              <ArrowRight className="w-3.5 h-3.5 text-brand ml-auto" />
-            </div>
-
             <div className="space-y-2 mb-4 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Subtotal ({selectedItems.reduce((s, i) => s + i.quantity, 0)} barang)</span>
+                <span className="text-gray-500">Subtotal ({selectedCount} barang)</span>
                 <span className="text-gray-700">{formatRupiah(selectedTotal)}</span>
               </div>
               <div className="flex justify-between">
@@ -162,7 +168,7 @@ export default function CartPage() {
               </div>
               {shipping > 0 && (
                 <p className="text-xs text-gray-400 bg-green-50 px-3 py-1.5 rounded">
-                  Tambah {formatRupiah(500000 - selectedTotal)} lagi untuk gratis ongkir
+                  Tambah {formatRupiah(FREE_SHIPPING_MIN - selectedTotal)} lagi untuk gratis ongkir
                 </p>
               )}
             </div>
@@ -173,10 +179,11 @@ export default function CartPage() {
             </div>
 
             <Link
-              href="/checkout"
-              className="btn-primary w-full flex items-center justify-center gap-2 text-sm"
+              href={checkoutHref}
+              aria-disabled={selectedItems.length === 0}
+              className={`btn-primary w-full flex items-center justify-center gap-2 text-sm ${selectedItems.length === 0 ? 'opacity-50 pointer-events-none' : ''}`}
             >
-              Beli ({selectedItems.reduce((s, i) => s + i.quantity, 0)} barang)
+              Beli ({selectedCount} barang)
             </Link>
           </div>
         </div>
@@ -189,10 +196,11 @@ export default function CartPage() {
           <p className="text-brand font-bold text-base">{formatRupiah(selectedTotal + shipping)}</p>
         </div>
         <Link
-          href="/checkout"
-          className="btn-primary flex items-center gap-2 text-sm px-6 py-2.5 whitespace-nowrap"
+          href={checkoutHref}
+          aria-disabled={selectedItems.length === 0}
+          className={`btn-primary flex items-center gap-2 text-sm px-6 py-2.5 whitespace-nowrap ${selectedItems.length === 0 ? 'opacity-50 pointer-events-none' : ''}`}
         >
-          Beli ({selectedItems.reduce((s, i) => s + i.quantity, 0)})
+          Beli ({selectedCount})
         </Link>
       </div>
     </div>

@@ -8,11 +8,12 @@ import { createClient } from '@/lib/supabase/client'
 interface CartStore {
   items: GuestCartItem[]
   isLoading: boolean
+  pendingMutations: number
   addItem: (product: Product, qty?: number) => Promise<void>
   removeItem: (productId: string) => Promise<void>
   updateQuantity: (productId: string, qty: number) => Promise<void>
   clearCart: () => Promise<void>
-  loadCart: (userId?: string) => Promise<void>
+  loadCart: (userId?: string, opts?: { silent?: boolean; force?: boolean }) => Promise<void>
   mergeGuestCart: (userId: string) => Promise<void>
   totalItems: () => number
   totalPrice: () => number
@@ -23,37 +24,48 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
       isLoading: false,
+      pendingMutations: 0,
 
       totalItems: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
       totalPrice: () => get().items.reduce((sum, i) => sum + i.product.price * i.quantity, 0),
 
       addItem: async (product, qty = 1) => {
+        if (qty <= 0) return
         const supabase = createClient()
         const { data: { user } } = await supabase.auth.getUser()
+
+        // Batasi jumlah ke stok yang tersedia (stok di server tetap divalidasi ulang saat checkout).
+        const stockCap = typeof product.stock === 'number' && product.stock >= 0 ? product.stock : Infinity
 
         set(state => {
           const existing = state.items.find(i => i.product_id === product.id)
           if (existing) {
+            const nextQty = Math.min(stockCap, existing.quantity + qty)
             return {
               items: state.items.map(i =>
                 i.product_id === product.id
-                  ? { ...i, quantity: i.quantity + qty }
+                  ? { ...i, quantity: nextQty, product: { ...i.product, stock: product.stock } }
                   : i
               ),
             }
           }
           return {
-            items: [...state.items, { product_id: product.id, quantity: qty, product }],
+            items: [...state.items, { product_id: product.id, quantity: Math.min(stockCap, qty), product }],
           }
         })
 
         if (user) {
           const current = get().items.find(i => i.product_id === product.id)
-          await supabase.from('cart_items').upsert({
-            user_id: user.id,
-            product_id: product.id,
-            quantity: current?.quantity ?? qty,
-          }, { onConflict: 'user_id,product_id' })
+          set(s => ({ pendingMutations: s.pendingMutations + 1 }))
+          try {
+            await supabase.from('cart_items').upsert({
+              user_id: user.id,
+              product_id: product.id,
+              quantity: current?.quantity ?? Math.min(stockCap, qty),
+            }, { onConflict: 'user_id,product_id' })
+          } finally {
+            set(s => ({ pendingMutations: Math.max(0, s.pendingMutations - 1) }))
+          }
         }
       },
 
@@ -64,11 +76,16 @@ export const useCartStore = create<CartStore>()(
         set(state => ({ items: state.items.filter(i => i.product_id !== productId) }))
 
         if (user) {
-          await supabase
-            .from('cart_items')
-            .delete()
-            .eq('user_id', user.id)
-            .eq('product_id', productId)
+          set(s => ({ pendingMutations: s.pendingMutations + 1 }))
+          try {
+            await supabase
+              .from('cart_items')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('product_id', productId)
+          } finally {
+            set(s => ({ pendingMutations: Math.max(0, s.pendingMutations - 1) }))
+          }
         }
       },
 
@@ -80,18 +97,28 @@ export const useCartStore = create<CartStore>()(
         const supabase = createClient()
         const { data: { user } } = await supabase.auth.getUser()
 
+        // Batasi ke stok yang tersedia.
+        const item = get().items.find(i => i.product_id === productId)
+        const stockCap = item && typeof item.product.stock === 'number' && item.product.stock >= 0 ? item.product.stock : Infinity
+        const nextQty = Math.min(stockCap, qty)
+
         set(state => ({
           items: state.items.map(i =>
-            i.product_id === productId ? { ...i, quantity: qty } : i
+            i.product_id === productId ? { ...i, quantity: nextQty } : i
           ),
         }))
 
         if (user) {
-          await supabase
-            .from('cart_items')
-            .update({ quantity: qty })
-            .eq('user_id', user.id)
-            .eq('product_id', productId)
+          set(s => ({ pendingMutations: s.pendingMutations + 1 }))
+          try {
+            await supabase
+              .from('cart_items')
+              .update({ quantity: nextQty })
+              .eq('user_id', user.id)
+              .eq('product_id', productId)
+          } finally {
+            set(s => ({ pendingMutations: Math.max(0, s.pendingMutations - 1) }))
+          }
         }
       },
 
@@ -102,13 +129,22 @@ export const useCartStore = create<CartStore>()(
         set({ items: [] })
 
         if (user) {
-          await supabase.from('cart_items').delete().eq('user_id', user.id)
+          set(s => ({ pendingMutations: s.pendingMutations + 1 }))
+          try {
+            await supabase.from('cart_items').delete().eq('user_id', user.id)
+          } finally {
+            set(s => ({ pendingMutations: Math.max(0, s.pendingMutations - 1) }))
+          }
         }
       },
 
-      loadCart: async (userId) => {
+      loadCart: async (userId, opts) => {
         if (!userId) return
-        set({ isLoading: true })
+        if (!opts?.force && get().pendingMutations > 0) {
+          if (!opts?.silent) set({ isLoading: false })
+          return
+        }
+        if (!opts?.silent) set({ isLoading: true })
         const supabase = createClient()
 
         const { data } = await supabase
@@ -117,6 +153,10 @@ export const useCartStore = create<CartStore>()(
           .eq('user_id', userId)
 
         if (data) {
+          if (!opts?.force && get().pendingMutations > 0) {
+            if (!opts?.silent) set({ isLoading: false })
+            return
+          }
           const items: GuestCartItem[] = data
             .filter(i => i.product)
             .map(i => ({
@@ -132,13 +172,41 @@ export const useCartStore = create<CartStore>()(
 
       mergeGuestCart: async (userId) => {
         const supabase = createClient()
-        const { items } = get()
+        const guest = get().items.filter(i => i.quantity > 0)
 
-        for (const item of items) {
+        if (guest.length === 0) {
+          await get().loadCart(userId)
+          return
+        }
+
+        // Snapshot lalu kosongkan local agar tidak dihitung dua kali (merge hanya sekali).
+        set({ items: [] })
+
+        const { data: existing } = await supabase
+          .from('cart_items')
+          .select('product_id, quantity')
+          .eq('user_id', userId)
+
+        const serverQty = new Map<string, number>(
+          (existing ?? []).map((r: { product_id: string; quantity: number }) => [r.product_id, r.quantity])
+        )
+
+        // Gabungkan baris duplikat dari keranjang tamu.
+        const byProduct = new Map<string, { quantity: number; product: Product }>()
+        for (const i of guest) {
+          const prev = byProduct.get(i.product_id)
+          byProduct.set(i.product_id, { quantity: (prev?.quantity ?? 0) + i.quantity, product: i.product })
+        }
+
+        const entries = Array.from(byProduct.entries())
+        for (const [productId, v] of entries) {
+          const stock = typeof v.product.stock === 'number' && v.product.stock >= 0 ? v.product.stock : Infinity
+          // Jumlahkan keranjang tamu + keranjang server, dibatasi stok.
+          const merged = Math.min(stock, (serverQty.get(productId) ?? 0) + v.quantity)
           await supabase.from('cart_items').upsert({
             user_id: userId,
-            product_id: item.product_id,
-            quantity: item.quantity,
+            product_id: productId,
+            quantity: merged,
           }, { onConflict: 'user_id,product_id' })
         }
 

@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState } from 'react'
 import Link from 'next/link'
@@ -33,6 +33,11 @@ export default function RegisterPage() {
       }
       if (result === 'existing') {
         toast('Email ini sudah terdaftar. Silakan masuk.', { icon: 'ℹ️' })
+        router.push(`/auth/login${normalizedEmail ? `?email=${encodeURIComponent(normalizedEmail)}` : ''}`)
+        return
+      }
+      if (result === 'account-created') {
+        toast.success('Akun berhasil dibuat. Silakan masuk dengan email dan password kamu.')
         router.push(`/auth/login${normalizedEmail ? `?email=${encodeURIComponent(normalizedEmail)}` : ''}`)
         return
       }

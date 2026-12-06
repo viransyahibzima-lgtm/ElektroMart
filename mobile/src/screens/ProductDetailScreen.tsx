@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { supabase } from '@/lib/supabase'
 import { useCart } from '@/contexts/CartContext'
-import { useAuth } from '@/contexts/AuthContext'
 import type { Product } from '@/types/database'
 
 function formatRupiah(n: number) {
@@ -20,7 +19,6 @@ export default function ProductDetailScreen() {
   const nav = useNavigation<any>()
   const { params } = useRoute<any>()
   const { addItem } = useCart()
-  const { user } = useAuth()
   const [product, setProduct] = useState<Product | null>(null)
   const [qty, setQty] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -58,23 +56,17 @@ export default function ProductDetailScreen() {
     ? Math.round(((product.original_price! - product.price) / product.original_price!) * 100)
     : 0
 
-  const requireLogin = () => {
-    if (user) return true
-    Alert.alert('Login Diperlukan', 'Masuk atau daftar dulu untuk menambahkan produk ke keranjang.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Masuk', onPress: () => nav.navigate('Login') },
-    ])
-    return false
-  }
-
   const handleAddToCart = async () => {
     // Tamu boleh menambah ke keranjang; login hanya diperlukan saat checkout.
-    await addItem(product, qty)
+    if (product.stock <= 0) return
+    const safeQty = Math.max(1, Math.min(qty, product.stock))
+    await addItem(product, safeQty)
     Alert.alert('Berhasil!', `${product.name} ditambahkan ke keranjang`)
   }
 
   const handleBuyNow = () => {
-    if (!product) return
+    if (!product || product.stock <= 0) return
+    const safeQty = Math.max(1, Math.min(qty, product.stock))
     nav.navigate('Checkout', {
       buyNow: {
         id: product.id,
@@ -82,7 +74,7 @@ export default function ProductDetailScreen() {
         price: product.price,
         image: product.images?.[0] ?? '',
         stock: product.stock,
-        qty,
+        qty: safeQty,
       },
     })
   }

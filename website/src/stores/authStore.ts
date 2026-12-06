@@ -5,7 +5,7 @@ import type { User } from '@supabase/supabase-js'
 import type { Profile } from '@/types/database'
 import { createClient } from '@/lib/supabase/client'
 
-export type SignUpResult = 'confirmation-email' | 'session-created' | 'existing'
+export type SignUpResult = 'confirmation-email' | 'session-created' | 'existing' | 'account-created'
 
 interface AuthStore {
   user: User | null
@@ -47,33 +47,42 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
     const supabase = createClient()
     const normalizedEmail = email.trim().toLowerCase()
     const normalizedName = fullName.trim()
-    const { data, error } = await supabase.auth.signUp({
-      email: normalizedEmail,
-      password,
-      options: {
-        data: { full_name: normalizedName },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
-      },
-    })
-    if (error) {
-      set({ isLoading: false })
-      throw error
-    }
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, password, fullName: normalizedName }),
+      })
+      const payload = await res.json().catch(() => ({} as any))
 
-    // Supabase can return a user with empty identities when the email already exists
-    // (depending on project settings). Treat that as an existing account.
-    if (data.user && Array.isArray((data.user as { identities?: unknown[] }).identities) && (data.user as { identities: unknown[] }).identities.length === 0) {
+      if (!res.ok) {
+        throw Object.assign(new Error(payload?.error || 'Gagal membuat akun'), { code: payload?.code, status: res.status })
+      }
+
+      const status = payload?.status as SignUpResult | undefined
+      if (status === 'session-created') {
+        // Fallback server create-user tidak membuat session browser; coba login otomatis.
+        const { error: loginError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
+        if (!loginError) {
+          await get().fetchProfile()
+          set({ isLoading: false })
+          return 'session-created'
+        }
+        set({ isLoading: false })
+        return 'account-created'
+      }
+
+      if (status === 'confirmation-email' || status === 'existing' || status === 'account-created') {
+        set({ isLoading: false })
+        return status
+      }
+
       set({ isLoading: false })
-      return 'existing'
-    }
-    if (data.session) {
-      set({ user: data.session.user })
-      await get().fetchProfile()
+      return 'account-created'
+    } catch (err) {
       set({ isLoading: false })
-      return 'session-created'
+      throw err
     }
-    set({ isLoading: false })
-    return 'confirmation-email'
   },
 
   signOut: async () => {
