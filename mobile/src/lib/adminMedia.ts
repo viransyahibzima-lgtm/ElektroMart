@@ -60,7 +60,7 @@ export async function uploadAdminImage(uri: string, folder: 'products' | 'conten
  */
 export async function deleteAdminMedia(url: string): Promise<void> {
   if (!url) return
-  const supabaseUrl = (process.env as Record<string, string | undefined>).EXPO_PUBLIC_SUPABASE_URL ?? ''
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''
   if (!supabaseUrl) return
 
   // Ekstrak path dari URL: .../storage/v1/object/public/products/folder/file.jpg

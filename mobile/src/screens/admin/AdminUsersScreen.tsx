@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react'
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Modal, TextInput } from 'react-native'
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from '@react-navigation/native'
 import { supabase } from '@/lib/supabase'
@@ -10,9 +10,6 @@ export default function AdminUsersScreen() {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<Profile[]>([])
   const [loading, setLoading] = useState(true)
-  const [editTarget, setEditTarget] = useState<Profile | null>(null)
-  const [nameInput, setNameInput] = useState('')
-  const [savingName, setSavingName] = useState(false)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false })
@@ -27,7 +24,7 @@ export default function AdminUsersScreen() {
   }, [load]))
 
   const deleteUser = async (target: Profile) => {
-    const base = (process.env as Record<string, string | undefined>).EXPO_PUBLIC_API_URL
+    const base = process.env.EXPO_PUBLIC_API_URL
     if (!base) {
       Alert.alert('Konfigurasi', 'EXPO_PUBLIC_API_URL belum diisi di .env')
       return
@@ -64,22 +61,6 @@ export default function AdminUsersScreen() {
     )
   }
 
-  const handleSaveName = async () => {
-    if (!editTarget) return
-    if (!nameInput.trim()) return Alert.alert('Perhatian', 'Nama tidak boleh kosong')
-    setSavingName(true)
-    const { error } = await supabase
-      .from('profiles')
-      .update({ full_name: nameInput.trim(), updated_at: new Date().toISOString() })
-      .eq('id', editTarget.id)
-    setSavingName(false)
-    if (error) {
-      Alert.alert('Gagal', 'Nama tidak bisa disimpan')
-      return
-    }
-    setEditTarget(null)
-    load()
-  }
 
   if (loading) {
     return (
@@ -90,7 +71,6 @@ export default function AdminUsersScreen() {
   }
 
   return (
-    <>
     <ScrollView style={styles.container} contentContainerStyle={styles.list}>
       <Text style={styles.count}>{users.length} pengguna terdaftar</Text>
 
@@ -123,59 +103,15 @@ export default function AdminUsersScreen() {
               {user.id === currentUser?.id ? (
                 <Text style={styles.selfLabel}>Anda</Text>
               ) : (
-                <View style={styles.rowActions}>
-                  <TouchableOpacity
-                    style={styles.editBtn}
-                    onPress={() => { setNameInput(user.full_name ?? ''); setEditTarget(user) }}
-                    accessibilityLabel={`Ubah nama ${user.full_name ?? 'pengguna'}`}
-                  >
-                    <Ionicons name="create-outline" size={16} color="#ee4d2d" />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.deleteBtn} onPress={() => confirmDelete(user)} accessibilityLabel={`Hapus ${user.full_name ?? 'pengguna'}`}>
-                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity style={styles.deleteBtn} onPress={() => confirmDelete(user)} accessibilityLabel={`Hapus ${user.full_name ?? 'pengguna'}`}>
+                  <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                </TouchableOpacity>
               )}
             </View>
           )
         })
       )}
     </ScrollView>
-
-    {/* Modal ubah nama */}
-    <Modal visible={Boolean(editTarget)} transparent animationType="fade" onRequestClose={() => !savingName && setEditTarget(null)}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Ubah Nama Pengguna</Text>
-          <Text style={styles.modalSub}>{editTarget?.full_name ?? 'Tanpa nama'}</Text>
-          <TextInput
-            style={styles.modalInput}
-            value={nameInput}
-            onChangeText={setNameInput}
-            placeholder="Nama lengkap"
-            placeholderTextColor="#9ca3af"
-            autoFocus
-          />
-          <View style={styles.modalActions}>
-            <TouchableOpacity
-              style={styles.modalCancelBtn}
-              onPress={() => setEditTarget(null)}
-              disabled={savingName}
-            >
-              <Text style={styles.modalCancelText}>Batal</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modalSaveBtn, savingName && { opacity: 0.6 }]}
-              onPress={handleSaveName}
-              disabled={savingName}
-            >
-              <Text style={styles.modalSaveText}>{savingName ? 'Menyimpan...' : 'Simpan'}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  </>
   )
 }
 
@@ -198,15 +134,4 @@ const styles = StyleSheet.create({
   selfLabel: { fontSize: 11, color: '#9ca3af', fontWeight: '600' },
   deleteBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: '#fecaca', backgroundColor: '#fef2f2', alignItems: 'center', justifyContent: 'center' },
   rowActions: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  editBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: '#fde68a', backgroundColor: '#fffbeb', alignItems: 'center', justifyContent: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 32 },
-  modalCard: { backgroundColor: '#fff', borderRadius: 12, padding: 20, gap: 10 },
-  modalTitle: { fontSize: 16, fontWeight: '800', color: '#111' },
-  modalSub: { fontSize: 12, color: '#9ca3af', marginTop: -4 },
-  modalInput: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#111', backgroundColor: '#f9fafb' },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  modalCancelBtn: { flex: 1, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
-  modalCancelText: { color: '#6b7280', fontWeight: '600', fontSize: 14 },
-  modalSaveBtn: { flex: 1, backgroundColor: '#ee4d2d', borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
-  modalSaveText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 })

@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const normalizedEmail = email.trim().toLowerCase()
     const normalizedName = fullName.trim()
 
-    const apiBase = (((process.env as Record<string, string | undefined>).EXPO_PUBLIC_API_URL) || '').replace(/\/$/, '')
+    const apiBase = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '')
     if (apiBase) {
       try {
         const res = await fetch(`${apiBase}/api/auth/register`, {
